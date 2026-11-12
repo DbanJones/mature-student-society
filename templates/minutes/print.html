@@ -1,0 +1,50 @@
+{% load static md %}<!doctype html>
+<html lang="en-gb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{% if as_agenda %}Agenda{% else %}Minutes{% endif %}: {{ meeting.title }}, {{ meeting.start|date:"j F Y" }}</title>
+  <link rel="stylesheet" href="{% static 'css/minutes.css' %}">
+</head>
+<body class="mm-print">
+  <p class="mm-print-tools"><a href="{{ meeting.get_absolute_url }}">&larr; Back to the meeting</a> &middot; <a href="#" onclick="window.print(); return false;">Print or save as PDF</a>{% if not meeting.is_agenda %} &middot; {% if as_agenda %}<a href="?{% if for_members %}copy=members{% endif %}">Show the minutes</a>{% else %}<a href="?as=agenda{% if for_members %}&amp;copy=members{% endif %}">Show only the agenda</a>{% endif %}{% endif %}{% if has_confidential %} &middot; {% if for_members %}<strong>Members' copy: confidential items left out.</strong> <a href="?{% if as_agenda %}as=agenda{% endif %}">Show the committee's copy</a>{% else %}<strong>Committee's copy: includes confidential items.</strong> <a href="?copy=members{% if as_agenda %}&amp;as=agenda{% endif %}">Show the members' copy</a>{% endif %}{% endif %}</p>
+  <p class="mm-print-kicker">{{ site_config.society_name }}</p>
+  <h1>{{ meeting.title }}: {% if as_agenda %}agenda{% else %}minutes{% endif %}{% if not as_agenda and not meeting.is_locked %} (draft){% endif %}</h1>
+  <p>{{ meeting.start|date:"l j F Y, H:i" }}{% if meeting.location %} &middot; {{ meeting.location }}{% endif %}{% if as_agenda and total_minutes %} &middot; about {{ total_minutes }} minutes{% endif %}</p>
+  {% if not as_agenda %}
+    <p>
+      {% if meeting.chair_name %}<strong>Chair:</strong> {{ meeting.chair_name }}<br>{% endif %}
+      {% if attendees or meeting.also_present %}<strong>Present:</strong> {% for person in attendees %}{{ person.get_full_name|default:person.username }}{% if not forloop.last or meeting.also_present %}, {% endif %}{% endfor %}{{ meeting.also_present }}<br>{% endif %}
+      {% if meeting.apologies %}<strong>Apologies:</strong> {{ meeting.apologies }}{% endif %}
+    </p>
+  {% endif %}
+
+  <ol class="mm-print-items">
+    {% for item in items %}
+      <li>
+        <h2>{{ item.title }}{% if item.confidential %}<span class="mm-print-lock">Confidential</span>{% endif %}{% if as_agenda %}<span class="mm-print-meta">{% if item.lead_name %}{{ item.lead_name }}{% endif %}{% if item.minutes_allotted %}{% if item.lead_name %}, {% endif %}{{ item.minutes_allotted }} min{% endif %}</span>{% endif %}</h2>
+        {% if as_agenda %}
+          {% if item.notes %}<div class="prose">{{ item.notes|markdown }}</div>{% endif %}
+        {% else %}
+          {% if item.minutes %}<div class="prose">{{ item.minutes|markdown }}</div>{% endif %}
+          {% if item.decision %}<div class="mm-print-decision"><strong>Decision:</strong> {{ item.decision|markdown }}</div>{% endif %}
+          {% for action in item.actions.all %}<p class="mm-print-action"><strong>Action{% if action.owner_name %} ({{ action.owner_name }}){% endif %}:</strong> {{ action.text }}{% if action.due %}, by {{ action.due|date:"j M Y" }}{% endif %}</p>{% endfor %}
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ol>
+
+  {% if for_members and has_confidential %}<p><em>Confidential items are not included in this copy.</em></p>{% endif %}
+
+  {% if not as_agenda and actions %}
+    <h2>Actions</h2>
+    <table>
+      <thead><tr><th>Who</th><th>What</th><th>By</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for action in actions %}<tr><td>{{ action.owner_name|default:"—" }}</td><td>{{ action.text }}</td><td>{{ action.due|date:"j M Y"|default:"—" }}</td><td>{{ action.get_status_display }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+</body>
+</html>

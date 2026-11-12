@@ -1,0 +1,7 @@
+<tr>
+  <td><a href="{{ meeting.get_absolute_url }}"><strong>{{ meeting.title }}</strong></a>{% if coming %} <span class="badge badge-ok">Coming up</span>{% endif %}{% if meeting.kind != 'committee' %}<br><span class="small muted">{{ meeting.get_kind_display }}</span>{% endif %}</td>
+  <td class="small">{{ meeting.start|date:"D j M Y, H:i" }}{% if meeting.location %}<br><span class="muted">{{ meeting.location }}</span>{% endif %}</td>
+  <td><span class="badge{% if meeting.status == 'approved' %} badge-ok{% elif meeting.status == 'minutes' %} badge-warn{% endif %}">{% if meeting.is_published %}Published{% else %}{{ meeting.get_status_display }}{% endif %}</span></td>
+  <td>{{ meeting.item_count }}</td>
+  <td>{% if meeting.open_actions %}{{ meeting.open_actions }}{% else %}<span class="muted">none</span>{% endif %}</td>
+</tr>

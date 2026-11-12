@@ -8,7 +8,7 @@ from django.utils.text import slugify
 
 from accounts.forms import clean_mobile_number
 from accounts.models import User
-from core import ball, emailbody
+from core import ball, emailbody, navlinks
 from core.models import (
     BUILTIN_TABS,
     VISIBILITY_CHOICES,
@@ -74,7 +74,7 @@ class MailerForm(forms.Form):
         required=False, label="Instructions for the AI", max_length=1000,
         widget=forms.Textarea(attrs={"rows": 3}),
         help_text="Optional, for “Draft with AI”: how to shape this issue, e.g. “short and punchy, "
-                  "lead with the Winter Ball, warm sign-off from the committee”. The facts and "
+                  "lead with the Bridgemas Formal, warm sign-off from the committee”. The facts and "
                   "links stay as they are whatever you ask.",
     )
 
@@ -305,7 +305,7 @@ class TabVisibilityForm(forms.Form):
         self.tabs = BUILTIN_TABS
         for key, label, _default in BUILTIN_TABS:
             self.fields[f"tab_{key}"] = forms.ChoiceField(
-                label=label, choices=VISIBILITY_CHOICES,
+                label=navlinks.title_for(key, label, config), choices=VISIBILITY_CHOICES,
                 initial=config.tab_visibility_for(key) if config else "public",
             )
 
@@ -317,14 +317,47 @@ class TabVisibilityForm(forms.Form):
         config.save()
 
 
+class NavLabelsForm(forms.Form):
+    """One box per built-in menu link (core/navlinks.py); stored on
+    SiteConfig.nav_labels. An empty box, or the built-in name typed back
+    in, means "use the built-in name" and nothing is stored for it."""
+
+    def __init__(self, *args, config=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        for key, default, where in navlinks.NAV_LINKS:
+            self.fields[f"label_{key}"] = forms.CharField(
+                label=default, required=False, max_length=navlinks.LABEL_MAX,
+                initial=navlinks.custom(key, config) if config else "",
+                help_text=where,
+                widget=forms.TextInput(attrs={"placeholder": default}),
+            )
+
+    def apply(self, config):
+        """Save the names; returns the links whose name changed, as
+        (built-in name, new name) pairs."""
+        before = navlinks.labels(config)
+        stored = {}
+        for key, default, _where in navlinks.NAV_LINKS:
+            name = navlinks.clean(self.cleaned_data.get(f"label_{key}"))
+            if name and name != default:
+                stored[key] = name
+        config.nav_labels = stored
+        config.save(update_fields=["nav_labels"])
+        after = navlinks.labels(config)
+        return [
+            (default, after[key])
+            for key, default, _where in navlinks.NAV_LINKS if after[key] != before[key]
+        ]
+
+
 class BallEventForm(forms.Form):
-    """Which calendar event the Winter Ball page shows."""
+    """Which calendar event the Bridgemas Formal page shows."""
 
     def __init__(self, *args, config=None, **kwargs):
         super().__init__(*args, **kwargs)
         # Built here, not on the class: the list depends on the time now.
         self.fields["event"] = forms.ModelChoiceField(
-            label="Winter Ball event",
+            label=f"{navlinks.label('ball', config)} event",
             queryset=ball.candidates(),
             required=False,
             empty_label="Find it for me",

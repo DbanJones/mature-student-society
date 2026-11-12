@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ nav_labels.minutes }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/minutes.css' %}">{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ nav_labels.minutes }}</h1>
+    <p class="lede">What your committee discussed and decided. Minutes appear here once the committee has approved them.</p>
+  </div>
+  {% if user.is_portal_admin %}<div class="actions"><a class="btn btn-ghost btn-small" href="{% url 'minutes:meetings' %}">Manage meetings</a></div>{% endif %}
+</div>
+
+{% if meetings.object_list %}
+  <ul class="mm-published">
+    {% for meeting in meetings %}
+      <li class="card">
+        <a href="{% url 'minutes:published_meeting' meeting.pk %}"><strong>{{ meeting.title }}</strong></a>
+        <span class="muted small">{{ meeting.start|date:"l j F Y" }}{% if meeting.kind != 'committee' %} &middot; {{ meeting.get_kind_display }}{% endif %}</span>
+      </li>
+    {% endfor %}
+  </ul>
+  {% if meetings.has_other_pages %}
+    <p class="small">
+      {% if meetings.has_previous %}<a href="?page={{ meetings.previous_page_number }}">&larr; Newer</a>{% endif %}
+      Page {{ meetings.number }} of {{ meetings.paginator.num_pages }}
+      {% if meetings.has_next %}<a href="?page={{ meetings.next_page_number }}">Older &rarr;</a>{% endif %}
+    </p>
+  {% endif %}
+{% else %}
+  <div class="empty">No minutes have been published yet.</div>
+{% endif %}
+{% endblock %}

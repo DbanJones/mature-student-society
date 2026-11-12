@@ -7,8 +7,8 @@
   <div>
     <h1>Navigation</h1>
     <p class="muted">
-      Who sees each built-in tab. “Event Calendar”, “The Guide”, the dashboard and
-      this admin area are always visible. Admins see everything that isn't
+      Who sees each built-in tab, and what each menu link is called. The calendar,
+      the Guide, the dashboard and this admin area are always visible. Admins see everything that isn't
       hidden, so you can always find your way back here.
     </p>
   </div>
@@ -26,6 +26,30 @@
         </p>
       {% endfor %}
       <button type="submit" class="btn">Save visibility</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Link names</h2>
+    <p class="small muted">
+      What each built-in link is called in the top bar, the Menu page and the
+      footer. Type a new name to change one; empty the box to go back to the
+      built-in name shown beside it. Each link keeps its address and its emoji.
+    </p>
+    <form method="post" action="{% url 'panel:nav_labels' %}">
+      {% csrf_token %}
+      <table class="data">
+        <thead><tr><th>Link</th><th>Your name for it</th></tr></thead>
+        <tbody>
+          {% for field in labels_form %}
+            <tr>
+              <td><label for="{{ field.id_for_label }}"><strong>{{ field.label }}</strong></label><br><span class="small muted">{{ field.help_text }}</span></td>
+              <td>{{ field }}{{ field.errors }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <button type="submit" class="btn">Save link names</button>
     </form>
   </div>
 

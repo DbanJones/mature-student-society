@@ -611,6 +611,74 @@ setting or package.
   than that: ask the AI for a shorter email, or raise `ProxyTimeout` for
   the site if the SRCF allows it.
 
+## Late-November update: Bridgemas Formal, link names you can change, committee meetings
+
+Follow "Step by step" above: backup, new code, step 2, **restart**. The
+restart applies three migrations. There is no new cron line, `.env` setting
+or package.
+
+| Migration file | What it does |
+|---|---|
+| `core/migrations/0019_nav_labels_bridgemas_formal.py` | Adds one column to the site's settings: the admins' own names for the menu links. Also changes "Winter Ball" to "Bridgemas Formal" in any wording already edited on that page (Admin -> Content -> Pages). |
+| `events/migrations/0009_bridgemas_formal_slug_example.py` | Changes no tables: only the example in a field's help text. |
+| `minutes/migrations/0001_initial.py` | Five new tables for committee meetings: meetings, agenda items, actions, the history of changes, and the standing agenda. |
+
+- **The Winter Ball is now the Bridgemas Formal** in the menus, the
+  footer, the page itself, the admin screens and the emails. The page
+  lives at `/bridgemas-formal/`; the old `/winter-ball/` address forwards
+  to it, so links in emails already sent and on printed posters keep
+  working.
+- **Two things are not renamed for you**, because they are the
+  committee's own words: the title of the event on the calendar, and
+  anything written in an event description, a banner or a managed page.
+  Edit the event's title by hand. "Find it for me" finds the event
+  whether its title says "Bridgemas Formal" or "Winter Ball".
+- **Admins can rename any built-in menu link** at Admin -> Content ->
+  Navigation -> Link names. Empty a box to go back to the built-in name.
+  A link keeps its address and its emoji whatever it is called. If the
+  Bridgemas Formal link is renamed again, the page's title, the admin
+  screens and "Find it for me" follow the new name; the words used for a
+  bare link to the page in an email ("the Bridgemas Formal page") are
+  fixed in `core/emailbody.py`.
+
+- **Committee meetings** have a section of their own: Admin -> Committee.
+  Building and writing them is for society admins only. It sends no
+  email; publishing gives each member one bell notification.
+  - *Meetings*: "New meeting" takes a title, a time and a place and
+    starts the agenda from the standing agenda (editable on the same
+    page), with any item the last meeting marked "Bring back to the next
+    meeting". Add business by typing one item per line, e.g.
+    `Budget for the formal | Jess | 15`.
+  - *The meeting page* is the agenda and the minutes in one: each item
+    opens to its background notes, minutes, decision and actions, and
+    saves as it is typed. The strip at the top shows the stage (Agenda,
+    Minutes, Approved, Published) and the one button for the next step.
+    "Print view" gives a clean agenda or set of minutes to print or save
+    as a PDF, as the committee's copy or the members' copy.
+  - *Tagging*: in the action box, type `@` and the first letters of a
+    name, pick the person, and say what they will do:
+    `@Jess Jones to book the room`. Two tags make two actions.
+  - *Confidential items*: tick "Confidential" on an item and it, and the
+    actions under it, stay with the committee. They are never in what
+    members read, on screen or in the members' print copy. The person an
+    action belongs to still sees it on their own dashboard.
+  - *Publishing*: once minutes are approved, "Publish to members" lets
+    every logged-in member read them at Members portal -> Committee
+    minutes. Members see the minutes, decisions and actions, not the
+    background notes. "Unpublish" or "Reopen" takes them back.
+  - *History*: every meeting has a History page showing who changed what
+    and when, with the words before and after. One person's run of typing
+    in one box is one entry.
+  - *Search* looks through every agenda item, minute, decision and
+    action, by word, person, kind of meeting and academic year.
+  - *Actions* lists who agreed to do what. Open actions from earlier
+    meetings show at the top of the next meeting as matters arising, and
+    each member sees their own under "Needs your attention" on their
+    dashboard, where they can tick them off.
+
+After the restart, open the site logged out and check the About menu says
+"Bridgemas Formal", and that `/winter-ball/` lands on the page.
+
 ## If something goes wrong
 
 - **Something is red on Site health:** each red row says what's wrong and

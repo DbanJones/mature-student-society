@@ -283,7 +283,7 @@ four formats: `plain` (one run of text, at most 400 characters, escaped),
 `inline` (one line of Markdown without the wrapping paragraph, at most
 600, for a sentence that needs a link or bold), `markdown` (full rich
 text, the only format that takes pictures) and `lines` (one entry per
-line split on " | ", for the home page numbers and the Winter Ball
+line split on " | ", for the home page numbers and the Bridgemas Formal
 timeline, cards and FAQ; a line with no "|" is refused, though the second
 part may be left empty). A default must equal what the template showed
 before the block existed, so a fresh site reads the same. An optional
@@ -296,7 +296,7 @@ differs from the default, on the Pages tab and the editing screen alike.
 
 `blocks.LAYOUT` lists everything on each fixed page in the order it
 appears: text blocks, `link` rows for parts edited on another screen (the
-committee, the contact map, the Winter Ball event), `auto` rows for lists
+committee, the contact map, the Bridgemas Formal event), `auto` rows for lists
 that fill themselves, and one `body` row for the Wellbeing page's main
 text, which is a `SitePage` with history. `panel:page_text`
 (`/admin/content/pages/text/<page>/`) renders that layout as one form
@@ -316,14 +316,46 @@ every block sits in its own page's layout exactly once: add a block to
 (the support numbers), and `panel:page_body_create` makes the page from
 that text rather than from a blank form.
 
-The Winter Ball page takes its date, venue and booking button from one
+Committee meetings are the `minutes` app, shown as the admin panel's
+Committee group (`panel/nav.py`) at `/committee/`. A `Meeting` has ordered
+`AgendaItem` rows; an item holds its background notes, the minutes taken
+under it and the decision, so agenda and minutes are one document at two
+stages (`Meeting.status`: agenda, minutes, approved; approved is locked).
+An `Action` belongs to a meeting, usually to an item, and to a person.
+People are stored as an account link plus their name as text, so the
+record survives a deleted account and can name someone without one.
+`minutes/agenda.py` holds the logic: parsing typed lines
+(`title | lead | minutes`), building a new agenda from the standing agenda
+and carried-over items, placing new business above the closing items
+(`AgendaItem.closes`), `split_mentions()` for @-tags in an action, and
+`search()`. Approved minutes can be published (`Meeting.published_at`):
+`minutes:published_meeting` is the one page members read, and it draws
+only on `Meeting.public_items()` and `public_actions()`, which leave out
+anything marked `confidential`. Any new member-facing view must use those
+two and nothing else. `minutes/history.py` writes a `Change` row for every
+edit (who, when, before, after), folding one person's run of autosaves in
+one box into a single row. Date filters use aware datetime
+bounds, never `__year`, for the SRCF's MySQL. `static/js/minutes.js`
+autosaves each item form to `minutes:item_save`; the same form posts
+normally without it.
+
+The names of the built-in menu links live in `core/navlinks.py`: a key
+and a built-in name for each. Admins rename them on Admin → Content →
+Navigation, which stores only the changed names on
+`SiteConfig.nav_labels`. Templates write `{{ nav_labels.key }}`, never
+the name itself; a new built-in link needs a line in `NAV_LINKS`.
+
+The Bridgemas Formal page takes its date, venue and booking button from one
 calendar event, decided in `core/ball.py` (an admin's choice, or the next
-super event with "Winter Ball" in its title). When that event is hidden
+super event with the page's name or "Winter Ball" in its title). The
+page was the Winter Ball until late November 2026: the code keeps the
+old names (`ball`, `winter_ball`), and `/winter-ball/` redirects to
+`/bridgemas-formal/`. When that event is hidden
 from the public calendar, a visitor who is not logged in sees the
 `ball.when_locked` and `ball.where_fallback` lines instead of its date and
 venue. Lists of events link with
 `{% load event_links %}` and `{% event_url event %}` rather than
-`event.get_absolute_url`, so the ball's title opens the Winter Ball page.
+`event.get_absolute_url`, so the ball's title opens the Bridgemas Formal page.
 Use the tag in any new list of events. Links for managing an event or a
 booking keep using `get_absolute_url`.
 
@@ -384,7 +416,7 @@ events, official events, "Also on", one short "Lunch swaps" section (a
 line a lunch, never a full entry each), then "Have your say" for open
 polls and surveys. Words a member wrote go through `md_escape`. Every
 event's address comes from `panel.services.event_link`, which sends the
-Winter Ball to its own page. `panel.services.render_mailer` is the only
+Bridgemas Formal to its own page. `panel.services.render_mailer` is the only
 place the Markdown becomes an email: the preview in the Mailer tab, the
 test send and every real send call it, so what the preview shows is what
 is sent. "Draft with AI" may reword the draft but an answer whose links

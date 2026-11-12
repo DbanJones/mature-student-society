@@ -7,6 +7,7 @@ context, so adding a page to the panel is one line here plus a view.
 """
 
 from accounts.models import WaitlistRequest, WhatsAppAccessRequest
+from minutes.models import Action
 from testimonials.models import Testimonial
 
 # (group key, group label, [(panel_tab, page label, url name), ...])
@@ -33,6 +34,11 @@ PANEL_GROUPS = [
         ("tagged", "Tagged events", "panel:tagged_events"),
         ("polls", "Polls", "panel:polls"),
         ("space_saver", "Space saver", "panel:space_saver"),
+    ]),
+    ("committee", "Committee", [
+        ("meetings", "Meetings", "minutes:meetings"),
+        ("minutes_search", "Search", "minutes:search"),
+        ("minutes_actions", "Actions", "minutes:actions"),
     ]),
     ("messages", "Messages", [
         ("messages", "Messages", "panel:messages"),
@@ -79,4 +85,5 @@ def badge_counts():
             ).count()
         ),
         "content": Testimonial.objects.pending().count(),
+        "committee": Action.objects.overdue().count(),
     }

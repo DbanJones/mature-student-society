@@ -1,0 +1,220 @@
+{% extends "panel/base_panel.html" %}
+{% load static md %}
+
+{% block title %}{{ meeting.title }}{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/minutes.css' %}">{% endblock %}
+{% block extra_js %}<script src="{% static 'js/minutes.js' %}" defer></script>{% endblock %}
+
+{% block panel_content %}
+<div class="page-head">
+  <div>
+    <p class="small" style="margin-bottom:.4rem"><a href="{% url 'minutes:meetings' %}">&larr; Meetings</a></p>
+    <h1>{{ meeting.title }}</h1>
+    <p class="muted">
+      {{ meeting.start|date:"l j F Y, H:i" }}{% if meeting.location %} &middot; {{ meeting.location }}{% endif %}{% if total_minutes %} &middot; {{ total_minutes }} min planned{% endif %}
+    </p>
+    {% if meeting.chair_name or attendees or meeting.also_present or meeting.apologies %}
+      <p class="small muted">
+        {% if meeting.chair_name %}Chair: {{ meeting.chair_name }}. {% endif %}
+        {% if attendees or meeting.also_present %}Present: {% for person in attendees %}{{ person.get_full_name|default:person.username }}{% if not forloop.last or meeting.also_present %}, {% endif %}{% endfor %}{{ meeting.also_present }}. {% endif %}
+        {% if meeting.apologies %}Apologies: {{ meeting.apologies }}.{% endif %}
+      </p>
+    {% endif %}
+  </div>
+  <div class="actions">
+    {% if not meeting.is_locked %}<a class="btn btn-ghost btn-small" href="{% url 'minutes:meeting_edit' meeting.pk %}">Details and attendance</a>{% endif %}
+    <a class="btn btn-ghost btn-small" href="{% url 'minutes:print' meeting.pk %}">Print view</a>
+    <a class="btn btn-ghost btn-small" href="{% url 'minutes:history' meeting.pk %}">History</a>
+  </div>
+</div>
+
+{# Where the meeting has got to, and the one thing to do next. #}
+<div class="card mm-stage">
+  <ol class="mm-steps" aria-label="Stage">
+    <li class="{% if meeting.stage == 1 %}now{% elif meeting.stage > 1 %}done{% endif %}"{% if meeting.stage == 1 %} aria-current="step"{% endif %}>Agenda</li>
+    <li class="{% if meeting.stage == 2 %}now{% elif meeting.stage > 2 %}done{% endif %}"{% if meeting.stage == 2 %} aria-current="step"{% endif %}>Minutes</li>
+    <li class="{% if meeting.stage == 3 %}now{% elif meeting.stage > 3 %}done{% endif %}"{% if meeting.stage == 3 %} aria-current="step"{% endif %}>Approved</li>
+    <li class="{% if meeting.stage == 4 %}now{% endif %}"{% if meeting.stage == 4 %} aria-current="step"{% endif %}>Published</li>
+  </ol>
+  <div class="mm-next">
+    {% if meeting.stage == 1 %}
+      <p>Build the agenda. When the meeting starts, open the minutes.</p>
+      <form method="post" action="{% url 'minutes:meeting_status' meeting.pk %}" class="mm-inline">{% csrf_token %}
+        <button class="btn btn-accent btn-small" name="status" value="minutes">Start taking minutes</button>
+      </form>
+    {% elif meeting.stage == 2 %}
+      <p>Write under each item; it saves as you type. Approve once the committee is happy with the minutes.</p>
+      <form method="post" action="{% url 'minutes:meeting_status' meeting.pk %}" class="mm-inline">{% csrf_token %}
+        <button class="btn btn-ghost btn-small" name="status" value="agenda">Back to agenda</button>
+        <button class="btn btn-accent btn-small" name="status" value="approved" data-confirm="Approve these minutes? They are locked until someone reopens them.">Approve and lock</button>
+      </form>
+    {% elif meeting.stage == 3 %}
+      <p>Approved and locked. Only the committee can read them{% if confidential_count %}; publishing leaves out the {{ confidential_count }} confidential item{{ confidential_count|pluralize }}{% endif %}.</p>
+      <div class="mm-inline">
+        <form method="post" action="{% url 'minutes:meeting_status' meeting.pk %}" class="mm-inline">{% csrf_token %}
+          <button class="btn btn-ghost btn-small" name="status" value="minutes">Reopen</button>
+        </form>
+        <a class="btn btn-ghost btn-small" href="{% url 'minutes:print' meeting.pk %}?copy=members">Preview what members see</a>
+        <form method="post" action="{% url 'minutes:meeting_publish' meeting.pk %}" class="mm-inline">{% csrf_token %}
+          <button class="btn btn-accent btn-small" data-confirm="Publish these minutes? Every logged-in member will be able to read them{% if confidential_count %}, apart from the {{ confidential_count }} confidential item{{ confidential_count|pluralize }}{% endif %}.">Publish to members</button>
+        </form>
+      </div>
+    {% else %}
+      <p>Published {{ meeting.published_at|date:"j M Y, H:i" }}{% if meeting.published_by %} by {{ meeting.published_by.get_full_name|default:meeting.published_by.username }}{% endif %}. Every logged-in member can <a href="{% url 'minutes:published_meeting' meeting.pk %}">read them</a>{% if confidential_count %}, apart from the {{ confidential_count }} confidential item{{ confidential_count|pluralize }}{% endif %}.</p>
+      <div class="mm-inline">
+        <form method="post" action="{% url 'minutes:meeting_publish' meeting.pk %}" class="mm-inline">{% csrf_token %}
+          <button class="btn btn-ghost btn-small" name="publish" value="0" data-confirm="Take these minutes back? Members will no longer be able to read them.">Unpublish</button>
+        </form>
+        <form method="post" action="{% url 'minutes:meeting_status' meeting.pk %}" class="mm-inline">{% csrf_token %}
+          <button class="btn btn-ghost btn-small" name="status" value="minutes" data-confirm="Reopen these minutes? They are unpublished while you change them.">Reopen</button>
+        </form>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if matters_arising %}
+  <details class="card mm-arising">
+    <summary><strong>Matters arising:</strong> {{ matters_arising|length }} action{{ matters_arising|length|pluralize }} still open from earlier meetings</summary>
+    <ul class="mm-actions">
+      {% for action in matters_arising %}{% include "minutes/_action.html" with show_meeting=True fixed=True %}{% endfor %}
+    </ul>
+  </details>
+{% endif %}
+
+{% if not meeting.is_locked %}<datalist id="people">{% for label in people %}<option value="{{ label }}">{% endfor %}</datalist>{% endif %}
+
+{% if items %}
+  <div class="mm-bar">
+    <h2>{% if meeting.is_agenda %}Agenda{% else %}Minutes{% endif %} <span class="small muted">{{ items|length }} item{{ items|length|pluralize }}</span></h2>
+    <button type="button" class="btn btn-ghost btn-small" data-fold-all hidden>Open all</button>
+  </div>
+{% endif %}
+
+<div class="mm-agenda">
+{% for item in items %}
+  <details class="card mm-item{% if item.confidential %} mm-confidential{% endif %}" id="item-{{ item.pk }}"{% if not meeting.is_agenda %} open{% endif %}>
+    <summary>
+      <span class="mm-num">{{ item.number }}</span>
+      <span class="mm-title" data-title-of="{{ item.pk }}">{{ item.title }}</span>
+      <span class="mm-meta small muted">
+        {% if item.lead_name %}{{ item.lead_name }}{% endif %}
+        {% if item.minutes_allotted %}{% if item.lead_name %}&middot; {% endif %}{{ item.minutes_allotted }} min{% endif %}
+        <span class="badge badge-danger mm-lock"{% if not item.confidential %} hidden{% endif %}>🔒 Confidential</span>
+        {% if item.kind == 'decision' and not item.decision %}<span class="badge badge-warn">Decision needed</span>{% endif %}
+        {% if item.carried_from_id %}<span class="badge">Brought back</span>{% endif %}
+        {% if item.decision %}<span class="badge badge-ok">Decided</span>{% endif %}
+        {% if item.action_list %}<span class="badge">{{ item.action_list|length }} action{{ item.action_list|length|pluralize }}</span>{% endif %}
+        {% if item.carry_over %}<span class="badge">Returns next time</span>{% endif %}
+      </span>
+    </summary>
+
+    {% if meeting.is_locked %}
+      {% if item.notes %}<div class="mm-read"><h3>Background</h3><div class="prose">{{ item.notes|markdown }}</div></div>{% endif %}
+      {% if item.minutes %}<div class="mm-read"><h3>Minutes</h3><div class="prose">{{ item.minutes|markdown }}</div></div>{% endif %}
+      {% if item.decision %}<div class="mm-read mm-decision"><h3>Decision</h3><div class="prose">{{ item.decision|markdown }}</div></div>{% endif %}
+      {% if not item.has_writing %}<p class="small muted">Nothing recorded.</p>{% endif %}
+    {% else %}
+      <form method="post" action="{% url 'minutes:item_save' item.pk %}" data-autosave class="mm-form">
+        {% csrf_token %}
+        {% if meeting.is_agenda %}
+          {% include "minutes/_item_line.html" %}
+          <details class="mm-more"{% if item.minutes or item.decision %} open{% endif %}>
+            <summary>Minutes and decision</summary>
+            <p>{{ item.form.minutes.label_tag }} {{ item.form.minutes }}</p>
+            <p>{{ item.form.decision.label_tag }} {{ item.form.decision }}</p>
+          </details>
+        {% else %}
+          {% if item.notes %}<div class="mm-background"><span class="small muted">Background</span><div class="prose">{{ item.notes|markdown }}</div></div>{% endif %}
+          <p>{{ item.form.minutes.label_tag }} {{ item.form.minutes }}</p>
+          <p>{{ item.form.decision.label_tag }} {{ item.form.decision }}</p>
+          <details class="mm-more">
+            <summary>Title, lead, time and background</summary>
+            {% include "minutes/_item_line.html" %}
+          </details>
+        {% endif %}
+        <div class="mm-foot">
+          <label class="check-inline">{{ item.form.carry_over }} {{ item.form.carry_over.label }}</label>
+          <label class="check-inline" title="Committee only: left out of the minutes members can read, with its actions.">{{ item.form.confidential }} 🔒 {{ item.form.confidential.label }}</label>
+          <span class="mm-save-status small muted" data-save-status aria-live="polite">{% if item.updated_by_name %}Last edited by {{ item.updated_by_name }}, {{ item.updated_at|date:"j M H:i" }}{% endif %}</span>
+          <button type="submit" class="btn btn-small">Save</button>
+        </div>
+      </form>
+    {% endif %}
+
+    <div class="mm-item-actions">
+      {% if item.action_list %}
+        <ul class="mm-actions">
+          {% for action in item.action_list %}{% include "minutes/_action.html" with fixed=meeting.is_locked %}{% endfor %}
+        </ul>
+      {% endif %}
+      {% if not meeting.is_locked %}
+        <form method="post" action="{% url 'minutes:action_add' meeting.pk %}" class="mm-add-action">
+          {% csrf_token %}
+          <input type="hidden" name="item" value="{{ item.pk }}">
+          <input type="text" name="text" maxlength="300" data-mention autocomplete="off" placeholder="Add an action: type @ to tag who will do it" aria-label="Action for {{ item.title }}. Type @ to tag who will do it" required>
+          <input type="date" name="due" aria-label="Due date" title="Due date">
+          <button type="submit" class="btn btn-small btn-ghost">Add action</button>
+        </form>
+        <div class="mm-tools">
+          <form method="post" action="{% url 'minutes:item_move' item.pk %}" class="mm-inline">
+            {% csrf_token %}
+            <button class="linklike small" name="direction" value="up"{% if forloop.first %} disabled{% endif %} aria-label="Move {{ item.title }} up">↑ Move up</button>
+            <button class="linklike small" name="direction" value="down"{% if forloop.last %} disabled{% endif %} aria-label="Move {{ item.title }} down">↓ Move down</button>
+          </form>
+          <a class="small" href="{% url 'minutes:search' %}?q={{ item.title|urlencode }}&amp;what=items">This topic at other meetings</a>
+          <form method="post" action="{% url 'minutes:item_delete' item.pk %}" class="mm-inline" data-confirm="Remove “{{ item.title }}” from the agenda? What was written under it is kept in the history.">
+            {% csrf_token %}<button class="linklike small mm-danger">Remove item</button>
+          </form>
+        </div>
+      {% endif %}
+    </div>
+  </details>
+{% empty %}
+  <div class="empty">The agenda is empty. Add the first items below.</div>
+{% endfor %}
+</div>
+
+{% if not meeting.is_locked %}
+  <div class="card" id="add">
+    <h2>Add to the agenda</h2>
+    <form method="post" action="{% url 'minutes:items_add' meeting.pk %}">
+      {% csrf_token %}
+      <textarea name="lines" rows="3" class="mm-lines" aria-label="Agenda items to add, one per line" placeholder="One item per line, for example:&#10;Budget for the formal | Jess | 15&#10;Freshers' stall" required></textarea>
+      <p class="mm-add-foot">
+        <button type="submit" class="btn btn-accent btn-small">Add items</button>
+        <span class="small muted">Paste a whole list if you have one. After a bar, a name is who leads it and a number is its minutes. New items go above the closing items.</span>
+      </p>
+    </form>
+  </div>
+{% endif %}
+
+<div class="card" id="actions">
+  <h2>Other actions</h2>
+  {% if loose_actions %}
+    <ul class="mm-actions">
+      {% for action in loose_actions %}{% include "minutes/_action.html" with fixed=meeting.is_locked %}{% endfor %}
+    </ul>
+  {% else %}
+    <p class="small muted">Actions that belong to no single item.</p>
+  {% endif %}
+  {% if not meeting.is_locked %}
+    <form method="post" action="{% url 'minutes:action_add' meeting.pk %}" class="mm-add-action">
+      {% csrf_token %}
+      <input type="text" name="text" maxlength="300" data-mention autocomplete="off" placeholder="Add an action: type @ to tag who will do it" aria-label="Action. Type @ to tag who will do it" required>
+      <input type="date" name="due" aria-label="Due date" title="Due date">
+      <button type="submit" class="btn btn-small btn-ghost">Add action</button>
+    </form>
+  {% endif %}
+</div>
+
+<p class="small muted mm-end">
+  {% if last_change %}Last change: {{ last_change.user_name|default:"someone" }}, {{ last_change.at|date:"j M Y H:i" }}. <a href="{% url 'minutes:history' meeting.pk %}">See who changed what</a>.{% endif %}
+</p>
+{% if not meeting.is_locked %}
+  <form method="post" action="{% url 'minutes:meeting_delete' meeting.pk %}" data-confirm="Delete this meeting, its agenda, minutes and actions? This cannot be undone.">
+    {% csrf_token %}
+    <p class="small"><button type="submit" class="linklike mm-danger">Delete this meeting</button></p>
+  </form>
+{% endif %}
+{% endblock %}

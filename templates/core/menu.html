@@ -16,16 +16,17 @@
 <div class="menu-grid">
   {% if user.is_authenticated %}
     <section class="card">
-      <h2>Members portal</h2>
+      <h2>{{ nav_labels.portal_menu }}</h2>
       <ul class="menu-list">
-        {% url 'formals:index' as formals_url %}{% if formals_url %}<li><a href="{{ formals_url }}">Formal Exchange</a></li>{% endif %}
-        <li><a href="{% url 'dashboard:home' %}">🏠 Dashboard</a></li>
-        {% if "members" in visible_tabs %}<li><a href="{% url 'members:directory' %}">👥 Members</a></li>{% endif %}
-        {% if "messages" in visible_tabs %}<li><a href="{% url 'inbox:inbox' %}">💬 Messages{% if unread_messages %} ({{ unread_messages }}){% endif %}</a></li>{% endif %}
+        {% url 'formals:index' as formals_url %}{% if formals_url %}<li><a href="{{ formals_url }}">{{ nav_labels.formals }}</a></li>{% endif %}
+        <li><a href="{% url 'dashboard:home' %}">🏠 {{ nav_labels.dashboard }}</a></li>
+        {% if "members" in visible_tabs %}<li><a href="{% url 'members:directory' %}">👥 {{ nav_labels.members }}</a></li>{% endif %}
+        {% if "messages" in visible_tabs %}<li><a href="{% url 'inbox:inbox' %}">💬 {{ nav_labels.messages }}{% if unread_messages %} ({{ unread_messages }}){% endif %}</a></li>{% endif %}
         <li><a href="{% url 'notifications:index' %}">🔔 Notifications{% if unread_notifications %} ({{ unread_notifications }}){% endif %}</a></li>
-        <li><a href="{% url 'surveys:index' %}">📋 Surveys</a></li>
+        <li><a href="{% url 'surveys:index' %}">📋 {{ nav_labels.surveys }}</a></li>
+        {% url 'minutes:published' as minutes_url %}{% if minutes_url %}<li><a href="{{ minutes_url }}">🗒️ {{ nav_labels.minutes }}</a></li>{% endif %}
         {% for page in nav_pages_members %}<li><a href="{{ page.get_absolute_url }}">{{ page.nav_label }}</a></li>{% endfor %}
-        <li><a href="{% url 'accounts:profile' %}">✏️ My profile</a></li>
+        <li><a href="{% url 'accounts:profile' %}">✏️ {{ nav_labels.profile }}</a></li>
         {% if user.is_portal_admin %}<li><a href="{% url 'panel:home' %}">🛠️ Admin panel</a></li>{% endif %}
         <li><form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit" class="linklike">👋 Log out</button></form></li>
       </ul>
@@ -40,40 +41,40 @@
   <section class="card">
     <h2>What's on</h2>
     <ul class="menu-list">
-      <li><a href="{% url 'events:calendar' %}">📅 Event Calendar</a></li>
-      <li><a href="{% url 'events:groups' %}">👥 Groups</a></li>
+      <li><a href="{% url 'events:calendar' %}">📅 {{ nav_labels.calendar }}</a></li>
+      <li><a href="{% url 'events:groups' %}">👥 {{ nav_labels.groups }}</a></li>
       {% if user.is_authenticated %}<li><a href="{% url 'events:lunch_new' %}">🥪 Host a lunch swap</a></li>{% endif %}
-      <li><a href="{% url 'polls:index' %}">📊 Polls</a></li>
-      {% if "ball" in visible_tabs %}<li><a href="{% url 'core:winter_ball' %}">❄️ Winter Ball</a></li>{% endif %}
+      <li><a href="{% url 'polls:index' %}">📊 {{ nav_labels.polls }}</a></li>
+      {% if "ball" in visible_tabs %}<li><a href="{% url 'core:winter_ball' %}">❄️ {{ nav_labels.ball }}</a></li>{% endif %}
     </ul>
   </section>
 
   <section class="card">
-    <h2>Guide</h2>
+    <h2>{{ nav_labels.guide_menu }}</h2>
     <ul class="menu-list">
-      <li><a href="{% url 'guide:index' %}">📖 The Guide</a></li>
-      <li><a href="{% url 'faq:contacts' %}">🧭 Who to contact</a></li>
-      <li><a href="{% url 'faq:colleges' %}">🏰 Colleges</a></li>
-      <li><a href="{% url 'faq:departments' %}">🔬 Departments</a></li>
+      <li><a href="{% url 'guide:index' %}">📖 {{ nav_labels.guide }}</a></li>
+      <li><a href="{% url 'faq:contacts' %}">🧭 {{ nav_labels.contacts }}</a></li>
+      <li><a href="{% url 'faq:colleges' %}">🏰 {{ nav_labels.colleges }}</a></li>
+      <li><a href="{% url 'faq:departments' %}">🔬 {{ nav_labels.departments }}</a></li>
       {% for page in nav_pages_guide %}<li><a href="{{ page.get_absolute_url }}">{{ page.nav_label }}</a></li>{% endfor %}
     </ul>
   </section>
 
   <section class="card">
-    <h2>About</h2>
+    <h2>{{ nav_labels.about_menu }}</h2>
     <ul class="menu-list">
-      {% if "about" in visible_tabs %}<li><a href="{% url 'core:about' %}">🦁 About MSS</a></li>{% endif %}
-      <li><a href="{% url 'core:wellbeing' %}">💙 Wellbeing</a></li>
-      {% if "testimonials" in visible_tabs %}<li><a href="{% url 'testimonials:index' %}">🗣️ Testimonials</a></li>{% endif %}
-      <li><a href="{% url 'core:policies' %}">🤝 Community policies</a></li>
+      {% if "about" in visible_tabs %}<li><a href="{% url 'core:about' %}">🦁 {{ nav_labels.about }}</a></li>{% endif %}
+      <li><a href="{% url 'core:wellbeing' %}">💙 {{ nav_labels.wellbeing }}</a></li>
+      {% if "testimonials" in visible_tabs %}<li><a href="{% url 'testimonials:index' %}">🗣️ {{ nav_labels.testimonials }}</a></li>{% endif %}
+      <li><a href="{% url 'core:policies' %}">🤝 {{ nav_labels.policies }}</a></li>
       {% for page in nav_pages %}<li><a href="{{ page.get_absolute_url }}">{{ page.nav_label }}</a></li>{% endfor %}
-      <li><a href="{% url 'core:terms' %}">📜 Terms and conditions</a></li>
+      <li><a href="{% url 'core:terms' %}">📜 {{ nav_labels.terms }}</a></li>
     </ul>
   </section>
 
   {% if nav_groups %}
     <section class="card">
-      <h2>Groups</h2>
+      <h2>{{ nav_labels.groups }}</h2>
       <ul class="menu-list">
         {% for group in nav_groups %}<li><a href="{{ group.get_absolute_url }}">{{ group.emoji }} {{ group.name }}</a></li>{% endfor %}
       </ul>

@@ -1,6 +1,6 @@
 """The words on the site's fixed pages.
 
-The layout of a fixed page (the home page, About, the Winter Ball…) lives
+The layout of a fixed page (the home page, About, the Bridgemas Formal…) lives
 in its template, but every piece of prose on it is a text block listed
 here: a key, the page it belongs to, a label for the page editor, a
 format, the default wording and whether it may be left empty. When an
@@ -59,7 +59,7 @@ PAGES = [
      "links": [("Department contacts", "panel:content")]},
     {"key": "about", "title": "About MSS", "url": "core:about", "section": "about",
      "links": [("Committee list", "panel:about")]},
-    {"key": "ball", "title": "Winter Ball", "url": "core:winter_ball", "section": "about",
+    {"key": "ball", "title": "Bridgemas Formal", "url": "core:winter_ball", "section": "about",
      "note": "The date, venue and booking button come from one event on the calendar.",
      "links": [("Choose the event", "panel:ball_event")]},
     {"key": "wellbeing", "title": "Wellbeing", "url": "core:wellbeing", "section": "about",
@@ -197,7 +197,7 @@ BLOCKS = {
         "*This page summarises the community policies; the full text is available from the committee on request.*"),
     # --- winter ball ---------------------------------------------------------
     "ball.kicker": _block("ball", "Line above the title", "plain", "The Mature Student Society presents"),
-    "ball.title": _block("ball", "Page title", "plain", "The Winter Ball", required=True),
+    "ball.title": _block("ball", "Page title", "plain", "The Bridgemas Formal", required=True),
     "ball.when_fallback": _block("ball", "Date line before the event is on the calendar", "plain",
         "This December, date to be announced"),
     "ball.where_fallback": _block("ball", "Place line when the event's venue is not shown", "plain", "Cambridge"),
@@ -210,7 +210,7 @@ BLOCKS = {
     "ball.intro": _block("ball", "Introduction", "markdown",
         "## One night, properly done\n\n"
         "Once a year the society swaps campus cafés and pub snugs for candlelight, white tablecloths and "
-        "a string quartet. The Winter Ball is our flagship evening: a welcome drink, a proper three-course "
+        "a string quartet. The Bridgemas Formal is our flagship evening: a welcome drink, a proper three-course "
         "dinner, dancing until the small hours — and the rare pleasure of seeing your seminar neighbours "
         "in black tie.\n\n"
         "It is, emphatically, **not just for students**: partners are warmly invited, and the timing "
@@ -387,7 +387,7 @@ def _body(label, slug):
 
 
 _ADDRESS = "Always shows the society's contact address."
-_BALL = "Comes from the Winter Ball event on the calendar."
+_BALL = "Comes from the Bridgemas Formal event on the calendar."
 
 # Everything on each fixed page, in the order it appears there.
 LAYOUT = {

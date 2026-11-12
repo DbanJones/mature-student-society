@@ -1,0 +1,74 @@
+{% extends "panel/base_panel.html" %}
+{% load static %}
+
+{% block title %}Search the meetings{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/minutes.css' %}">{% endblock %}
+
+{% block panel_content %}
+<div class="page-head">
+  <div>
+    <h1>Search the meetings</h1>
+    <p class="muted">Every agenda item, minute, decision and action. Fill in as much or as little as you like: a word, a person, a year.</p>
+  </div>
+</div>
+
+<datalist id="people">{% for label in people %}<option value="{{ label }}">{% endfor %}</datalist>
+<form method="get" class="card filter-bar" role="search">
+  <input type="search" name="q" value="{{ q }}" placeholder="Words, e.g. budget formal" aria-label="Words to find">
+  <input type="text" name="person" value="{{ person }}" list="people" autocomplete="off" placeholder="Anyone" aria-label="Person who led the item or owns the action">
+  <select name="what" aria-label="What to look in">
+    <option value="all"{% if what == 'all' %} selected{% endif %}>Everything</option>
+    <option value="items"{% if what == 'items' %} selected{% endif %}>Agenda items and minutes</option>
+    <option value="decisions"{% if what == 'decisions' %} selected{% endif %}>Decisions only</option>
+    <option value="actions"{% if what == 'actions' %} selected{% endif %}>Actions only</option>
+  </select>
+  <select name="kind" aria-label="Kind of meeting">
+    <option value="">Any meeting</option>
+    {% for value, label in kinds %}<option value="{{ value }}"{% if kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <select name="year" aria-label="Academic year">
+    <option value="">Any year</option>
+    {% for y in years %}<option value="{{ y }}"{% if y == year %} selected{% endif %}>{{ y }}–{{ y|add:1 }}</option>{% endfor %}
+  </select>
+  <button type="submit" class="btn btn-small">Search</button>
+</form>
+
+<p class="mm-chips">
+  <span class="small muted">Quick questions:</span>
+  <a class="mm-chip" href="?what=decisions">Everything we decided</a>
+  <a class="mm-chip" href="{% url 'minutes:actions' %}?status=overdue">What is overdue</a>
+  <a class="mm-chip" href="?what=actions&amp;person={{ user.get_full_name|urlencode }}+%28{{ user.username|urlencode }}%29">My actions, ever</a>
+  {% if years %}<a class="mm-chip" href="?what=decisions&amp;year={{ years.0 }}">Decisions this year</a>{% endif %}
+</p>
+
+{% if asked %}
+  <p class="small muted">{{ items|length }} agenda item{{ items|length|pluralize }} and {{ actions|length }} action{{ actions|length|pluralize }} found{% if items|length == 200 or actions|length == 200 %} (the first 200 of each; narrow the search to see the rest){% endif %}.</p>
+
+  {% if items %}
+    <div class="card">
+      <h2>{% if what == 'decisions' %}Decisions{% else %}Agenda items{% endif %}</h2>
+      <ul class="mm-results">
+        {% for item in items %}
+          <li>
+            <a href="{{ item.meeting.get_absolute_url }}#item-{{ item.pk }}"><strong>{{ item.title }}</strong></a>
+            <span class="small muted">&middot; {{ item.meeting.title }}, {{ item.meeting.start|date:"j M Y" }}{% if item.lead_name %} &middot; {{ item.lead_name }}{% endif %}</span>
+            {% if item.decision and what == 'decisions' and not item.snippets %}<p class="mm-snippet"><span class="badge badge-ok">Decision</span> {{ item.decision|truncatechars:300 }}</p>{% endif %}
+            {% for label, found in item.snippets %}<p class="mm-snippet"><span class="badge{% if label == 'Decision' %} badge-ok{% endif %}">{{ label }}</span> {{ found }}</p>{% endfor %}
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  {% if actions %}
+    <div class="card">
+      <h2>Actions</h2>
+      <ul class="mm-actions">
+        {% for action in actions %}{% include "minutes/_action.html" with show_meeting=True fixed=True %}{% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  {% if not items and not actions %}<div class="empty">Nothing matches. Try fewer words, or another year.</div>{% endif %}
+{% endif %}
+{% endblock %}

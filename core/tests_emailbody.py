@@ -55,7 +55,7 @@ class RenderPartsTests(SimpleTestCase):
         )
         self.assertEqual(links(html), [
             ("https://mss.example/events/pub-night/", "the event page"),
-            ("https://mss.example/winter-ball/", "the Winter Ball page"),
+            ("https://mss.example/winter-ball/", "the Bridgemas Formal page"),
             ("https://mss.example/nowhere/else/", "this page on the MSS website"),
         ])
 

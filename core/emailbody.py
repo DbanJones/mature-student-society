@@ -73,7 +73,7 @@ SITE_WORDS = (
     (r"/polls/\d+/", "the poll"),
     (r"/surveys/[^/]+/", "the survey"),
     (r"/formals/", "Formal Exchange"),
-    (r"/winter-ball/", "the Winter Ball page"),
+    (r"/(?:bridgemas-formal|winter-ball)/", "the Bridgemas Formal page"),
     (r"/accounts/profile/", "your profile"),
     (r"/accounts/set-password/", "the page to set your password"),
     (r"/accounts/login/", "the log-in page"),

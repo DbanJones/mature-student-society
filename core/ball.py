@@ -1,26 +1,29 @@
-"""The Winter Ball page and the calendar event behind it.
+"""The Bridgemas Formal page and the calendar event behind it.
 
-One event at a time is "the Winter Ball". Links to that event around the
-site open the Winter Ball page instead of the ordinary event page, for
-anyone who can see the Winter Ball tab.
+One event at a time is "the Bridgemas Formal". Links to that event around the
+site open the Bridgemas Formal page instead of the ordinary event page, for
+anyone who can see the Bridgemas Formal tab.
 """
 
 import datetime
 
 from django.contrib.auth.models import AnonymousUser
+from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 
+from core import navlinks
 from core.models import SiteConfig, tab_visible_to
 from events.models import Event
 
-TITLE_MATCH = "winter ball"
+# "Find it for me" also knows the page's first name.
+OLD_TITLE_MATCH = "winter ball"
 # The page keeps showing the event until the morning after.
 GRACE = datetime.timedelta(hours=12)
 
 
 def candidates():
-    """Events that could be the Winter Ball: not cancelled, not a formal
+    """Events that could be the Bridgemas Formal: not cancelled, not a formal
     listing, not over. Plain comparisons on aware datetimes only: the
     SRCF's MySQL has no timezone tables."""
     return (
@@ -39,17 +42,19 @@ def candidates():
 
 def find_event(config=None):
     """The admin's choice if it is still a candidate; otherwise the next
-    super event with "Winter Ball" in its title; otherwise None."""
+    super event with the page's name ("Bridgemas Formal" unless an admin
+    renamed the link) or "Winter Ball" in its title; otherwise None."""
     config = config or SiteConfig.get()
     if config.ball_event_id:
         chosen = candidates().filter(pk=config.ball_event_id).first()
         if chosen:
             return chosen
-    return candidates().filter(is_super=True, title__icontains=TITLE_MATCH).first()
+    named = Q(title__icontains=navlinks.label("ball", config)) | Q(title__icontains=OLD_TITLE_MATCH)
+    return candidates().filter(named, is_super=True).first()
 
 
 def current(request=None, config=None):
-    """The Winter Ball event, looked up once per request."""
+    """The Bridgemas Formal event, looked up once per request."""
     if request is None:
         return find_event(config)
     if not hasattr(request, "_ball_event"):
@@ -58,7 +63,7 @@ def current(request=None, config=None):
 
 
 def page_for(event, user=None, *, audience=None, request=None, config=None):
-    """The Winter Ball page's address if links to ``event`` should open it
+    """The Bridgemas Formal page's address if links to ``event`` should open it
     for this viewer, else "".
 
     ``audience`` stands in for a reader we cannot know: "public" for a

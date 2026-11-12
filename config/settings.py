@@ -116,6 +116,7 @@ INSTALLED_APPS = [
     "notifications",
     "posters",
     "surveys",
+    "minutes",
 ]
 
 MIDDLEWARE = [

@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load static md %}
+
+{% block title %}Minutes: {{ meeting.title }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/minutes.css' %}">{% endblock %}
+
+{% block content %}
+<article class="mm-doc">
+  <p class="small"><a href="{% url 'minutes:published' %}">&larr; {{ nav_labels.minutes }}</a>{% if user.is_portal_admin %} &middot; <a href="{{ meeting.get_absolute_url }}">Open in the admin panel</a>{% endif %}</p>
+  <h1>{{ meeting.title }}</h1>
+  <p class="lede">{{ meeting.start|date:"l j F Y, H:i" }}{% if meeting.location %} &middot; {{ meeting.location }}{% endif %}</p>
+  {% if meeting.chair_name or attendees or meeting.also_present or meeting.apologies %}
+    <p class="small muted">
+      {% if meeting.chair_name %}<strong>Chair:</strong> {{ meeting.chair_name }}<br>{% endif %}
+      {% if attendees or meeting.also_present %}<strong>Present:</strong> {% for person in attendees %}{{ person.get_full_name|default:person.username }}{% if not forloop.last or meeting.also_present %}, {% endif %}{% endfor %}{{ meeting.also_present }}<br>{% endif %}
+      {% if meeting.apologies %}<strong>Apologies:</strong> {{ meeting.apologies }}{% endif %}
+    </p>
+  {% endif %}
+
+  <ol class="mm-doc-items">
+    {% for item in items %}
+      <li class="card">
+        <h2>{{ item.title }}</h2>
+        {% if item.minutes %}<div class="prose">{{ item.minutes|markdown }}</div>{% endif %}
+        {% if item.decision %}<div class="mm-read mm-decision"><h3>Decision</h3><div class="prose">{{ item.decision|markdown }}</div></div>{% endif %}
+        {% for action in item.actions.all %}
+          <p class="mm-doc-action"><span class="badge">Action</span> {{ action.text }}{% if action.owner_name %} <strong>{{ action.owner_name }}</strong>{% endif %}{% if action.due %}, by {{ action.due|date:"j M Y" }}{% endif %}{% if action.status == 'done' %} <span class="badge badge-ok">Done</span>{% endif %}</p>
+        {% endfor %}
+        {% if not item.minutes and not item.decision and not item.actions.all %}<p class="small muted" style="margin:0">Nothing recorded.</p>{% endif %}
+      </li>
+    {% endfor %}
+  </ol>
+
+  {% if actions %}
+    <div class="card">
+      <h2>Actions</h2>
+      <div class="table-scroll">
+        <table class="data">
+          <thead><tr><th>Who</th><th>What</th><th>By</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for action in actions %}<tr><td>{{ action.owner_name|default:"—" }}</td><td>{{ action.text }}</td><td class="small">{{ action.due|date:"j M Y"|default:"—" }}</td><td class="small">{{ action.get_status_display }}</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
+
+  {% if left_out %}<p class="small muted">{{ left_out }} confidential item{{ left_out|pluralize }} {{ left_out|pluralize:"is,are" }} not included in these minutes.</p>{% endif %}
+</article>
+{% endblock %}

@@ -191,9 +191,17 @@ def home(request):
     testimonials_visible = visible_to(testimonials_tab, user) or (testimonials_tab != "hidden" and user.is_portal_admin)
     show_testimonial_invite = testimonials_visible and not user.testimonials.exists()
     from accounts import invites
+    from minutes.models import Action
+
+    # What this member agreed to do at committee meetings, most pressing first.
+    my_actions = sorted(
+        Action.objects.open().filter(owner=user).select_related("meeting"),
+        key=lambda action: (action.due is None, action.due or timezone.localdate(), action.pk),
+    )
 
     context = {
         "nav_active": "dashboard",
+        "my_actions": my_actions,
         "invite": invites.tools(user, request),
         "formal_requests": formal_requests,
         "formal_attendance": formal_attendance,
@@ -226,7 +234,7 @@ def home(request):
         "attention_count": (
             sum(1 for item in checklist if not item["done"]) + len(surveys_waiting) + len(polls_waiting)
             + len(unrated_visits) + int(guide_edit_count == 0) + int(show_testimonial_invite)
-            + int(bool(formal_requests)) + int(bool(formal_attendance))
+            + int(bool(formal_requests)) + int(bool(formal_attendance)) + len(my_actions)
         ),
     }
 

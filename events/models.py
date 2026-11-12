@@ -124,7 +124,7 @@ class Event(models.Model):
     slug = models.SlugField(
         max_length=180, unique=True, blank=True,
         help_text="Set automatically from the title and date, e.g. "
-                  "winter-ball-12-dec-2026.",
+                  "bridgemas-formal-12-dec-2026.",
     )
     description = models.TextField(
         blank=True, help_text="Markdown supported (links, lists, emphasis)."
@@ -209,7 +209,7 @@ class Event(models.Model):
     RESERVED_SLUGS = {"new", "tags"}
 
     def build_slug(self):
-        """'Winter Ball' on 12 Dec 2026 → 'winter-ball-12-dec-2026' (de-duped)."""
+        """'Bridgemas Formal' on 12 Dec 2026 → 'bridgemas-formal-12-dec-2026' (de-duped)."""
         # Format the day without a leading zero portably: the strftime "%-d"
         # flag is glibc-only and raises on Windows, so build it from .day.
         local_start = timezone.localtime(self.start)

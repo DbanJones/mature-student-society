@@ -1,16 +1,16 @@
 {% extends "panel/base_panel.html" %}
 
-{% block title %}Winter Ball event{% endblock %}
+{% block title %}{{ nav_labels.ball }} event{% endblock %}
 
 {% block panel_content %}
 <div class="page-head">
   <div>
     <p class="small" style="margin-bottom:.4rem"><a href="{% url 'panel:pages' %}#page-ball">&larr; Pages</a></p>
-    <h1>Winter Ball event</h1>
+    <h1>{{ nav_labels.ball }} event</h1>
     <p class="muted">
-      The Winter Ball page takes its date, venue and bookings from one event
+      The {{ nav_labels.ball }} page takes its date, venue and bookings from one event
       on the calendar. Wherever that event is listed, its title opens the
-      Winter Ball page.
+      {{ nav_labels.ball }} page.
     </p>
   </div>
 </div>
@@ -29,7 +29,7 @@
     {% csrf_token %}
     <p>
       {{ form.event.label_tag }} {{ form.event }}
-      <span class="helptext">“Find it for me” uses the next super event with “Winter Ball” in its title. Pick the event yourself if it is called something else.</span>
+      <span class="helptext">“Find it for me” uses the next super event with “{{ nav_labels.ball }}” (or “Winter Ball”) in its title. Pick the event yourself if it is called something else.</span>
       {{ form.event.errors }}
     </p>
     <button type="submit" class="btn btn-accent">Save</button>

@@ -183,6 +183,12 @@
       <p class="eyebrow">Needs your attention{% if attention_count %} <span class="attention-count">{{ attention_count }}</span>{% endif %}</p>
       {% if attention_count %}
         <ul class="attention-list">
+          {% for action in my_actions %}
+            <li>
+              <form method="post" action="{% url 'minutes:action_done' action.pk %}" style="margin:0">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button class="linklike" name="status" value="done" aria-label="Mark done: {{ action.text }}" title="Mark done">☐</button></form>
+              <span>{{ action.text }} <span class="muted small">&middot; {% if action.due %}{% if action.is_overdue %}<strong>overdue,</strong> {% endif %}by {{ action.due|date:"j M" }} &middot; {% endif %}agreed at {{ action.meeting.title }}, {{ action.meeting.start|date:"j M" }}</span></span>
+            </li>
+          {% endfor %}
           {% if formal_requests %}<li><span aria-hidden="true">&#127869;</span><span><a href="{% url 'formals:mine' %}#hosting">Review {{ formal_requests }} formal guest request{{ formal_requests|pluralize }}</a></span></li>{% endif %}
           {% if formal_attendance %}<li><span aria-hidden="true">&#10003;</span><span><a href="{% url 'formals:mine' %}">Check {{ formal_attendance }} formal attendance record{{ formal_attendance|pluralize }}</a></span></li>{% endif %}
           {% for item in checklist %}{% if not item.done %}

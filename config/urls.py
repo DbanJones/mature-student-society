@@ -24,6 +24,8 @@ urlpatterns = [
     path("messages/", include("inbox.urls")),
     path("me/", include("dashboard.urls")),
     path("admin/", include("panel.urls")),
+    # Committee meetings: part of the admin panel, in an app of its own.
+    path("committee/", include("minutes.urls")),
     # Django's low-level admin, superuser only; the society-facing admin panel
     # lives at /admin/.
     path("dj-admin/", admin.site.urls),

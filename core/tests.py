@@ -135,7 +135,7 @@ class TabVisibilityAndPagesTests(TestCase):
         )
 
     NAV_SUPPER = "Restaurants and ratings"
-    NAV_BALL = "Winter Ball</a>"
+    NAV_BALL = "Bridgemas Formal</a>"
 
     def test_hidden_tab_disappears_for_members_but_not_admins(self):
         from events.models import Category
@@ -451,7 +451,7 @@ class TextBlockAndPagesTreeTests(TestCase):
         third = SitePage.objects.create(title="Study tips", slug="study-tips", content="x", nav_label="Study tips", section="guide")
         self.client.force_login(self.admin)
         body = self.client.get(reverse("panel:pages")).content.decode()
-        for expected in ("Winter Ball", "Community policies", "Who to contact", "Sponsors", "Alumni", "Study tips", "Add a page here", "Rename &amp; settings"):
+        for expected in ("Bridgemas Formal", "Community policies", "Who to contact", "Sponsors", "Alumni", "Study tips", "Add a page here", "Rename &amp; settings"):
             self.assertIn(expected, body)
         self.assertLess(body.index('id="page-custom-%d"' % first.pk), body.index('id="page-custom-%d"' % second.pk))
         self.client.post(reverse("panel:page_move", args=[second.pk]), {"direction": "up"})

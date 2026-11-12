@@ -1,0 +1,8 @@
+{# An agenda item's own line (title, lead, time, type) and its background notes. #}
+<div class="mm-line">
+  <p class="mm-grow">{{ item.form.title.label_tag }} {{ item.form.title }}</p>
+  <p>{{ item.form.lead_text.label_tag }} {{ item.form.lead_text }}</p>
+  <p class="mm-narrow">{{ item.form.minutes_allotted.label_tag }} {{ item.form.minutes_allotted }}</p>
+  <p>{{ item.form.kind.label_tag }} {{ item.form.kind }}</p>
+</div>
+<p>{{ item.form.notes.label_tag }} {{ item.form.notes }}</p>

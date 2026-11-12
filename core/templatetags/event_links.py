@@ -7,7 +7,7 @@ register = template.Library()
 
 @register.simple_tag(takes_context=True)
 def event_url(context, event):
-    """Where a listing sends people for this event: the Winter Ball page
+    """Where a listing sends people for this event: the Bridgemas Formal page
     for the ball, the event's own page for everything else."""
     if not event:
         return ""

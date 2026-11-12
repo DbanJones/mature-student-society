@@ -580,7 +580,7 @@ def _lunch_lines(request, lunches):
 
 
 def event_link(request, event):
-    """The address the mailer gives for an event: the Winter Ball page for
+    """The address the mailer gives for an event: the Bridgemas Formal page for
     the ball, the event's own page for everything else."""
     page = ball.page_for(event, audience="members", request=request)
     if page:

@@ -46,6 +46,7 @@ urlpatterns = [
     path("content/pages/", views.pages, name="pages"),
     path("content/navigation/", views.navigation, name="navigation"),
     path("content/ball-event/", views.ball_event, name="ball_event"),
+    path("content/link-names/", views.nav_labels, name="nav_labels"),
     path("content/banner/", views.banner, name="banner"),
     path("content/term-dates/", views.term_dates, name="term_dates"),
     path("content/about/", views.about_content, name="about"),

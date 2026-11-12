@@ -69,7 +69,7 @@ urlpatterns = [
         ("search/", "search"), ("banner/dismiss/", "dismiss_banner"),
         ("pages/<slug:slug>/edit/", "site_page_edit"),
         ("pages/<slug:slug>/history/", "site_page_history"),
-        ("winter-ball/", "winter_ball"), ("menu/", "menu"), ("preview/", "preview"),
+        ("bridgemas-formal/", "winter_ball"), ("menu/", "menu"), ("preview/", "preview"),
         ("pictures/upload/", "picture_upload"),
         ("unsubscribe/", "unsubscribe"), ("resubscribe/<str:token>/", "resubscribe"),
     ])),
@@ -105,6 +105,7 @@ urlpatterns = [
     path("polls/", include("polls.urls")),
     path("surveys/", include("surveys.urls")),
     path("notifications/", include("notifications.urls")),
+    path("committee/", include("minutes.urls")),
 ]
 
 
@@ -736,12 +737,12 @@ class MailerEmailTests(PanelTestCase):
             "## Lunch swaps", "Lunch at Darwin with Ada", "[See the full calendar]",
         )]
         self.assertEqual(order, sorted(order))
-        self.assertIn("[RSVP and details](http://testserver/winter-ball/)", body)
+        self.assertIn("[RSVP and details](http://testserver/bridgemas-formal/)", body)
         self.assertNotIn(f"/events/{ball.slug}/", body)
         self.assertNotIn("### Lunch at Darwin", body)
 
         expected = [
-            ("http://testserver/winter-ball/", "RSVP and details"),
+            ("http://testserver/bridgemas-formal/", "RSVP and details"),
             (f"http://testserver/events/{quiz.slug}/", "RSVP and details"),
             (f"http://testserver/events/{swap.slug}/", "Lunch at Darwin with Ada"),
             ("http://testserver/events/groups/lunch-swap/", "See the lunches and take a place"),

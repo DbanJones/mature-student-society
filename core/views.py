@@ -335,7 +335,7 @@ def menu(request):
 
 
 def winter_ball(request):
-    """The Winter Ball's own page — the society's flagship night.
+    """The Bridgemas Formal's own page — the society's flagship night.
 
     core/ball.py decides which calendar event is the ball. With one, the
     page shows its date and venue and takes bookings; without, it is a

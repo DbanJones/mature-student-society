@@ -15,7 +15,7 @@ VISIBILITY_CHOICES = [
 # dashboard and the admin tab itself are always available).
 BUILTIN_TABS = [
     ("supper", "Supper Club", "public"),
-    ("ball", "Winter Ball", "public"),
+    ("ball", "Bridgemas Formal", "public"),
     ("about", "About", "public"),
     ("testimonials", "Testimonials", "public"),
     ("members", "Members directory", "members"),
@@ -151,8 +151,12 @@ class SiteConfig(models.Model):
     # (see BUILTIN_TABS). Managed by admins on the panel's Content tab.
     tab_visibility = models.JSONField(default=dict, blank=True)
 
-    # The calendar event the Winter Ball page shows (see core/ball.py).
-    # Empty means "find it for me". Chosen on Admin > Pages > Winter Ball.
+    # Admins' own names for the built-in menu links, keyed by link key
+    # (see core/navlinks.py). A link with no entry has its built-in name.
+    nav_labels = models.JSONField(default=dict, blank=True)
+
+    # The calendar event the Bridgemas Formal page shows (see core/ball.py).
+    # Empty means "find it for me". Chosen on Admin > Pages > Bridgemas Formal.
     ball_event = models.ForeignKey(
         "events.Event", null=True, blank=True,
         on_delete=models.SET_NULL, related_name="+",

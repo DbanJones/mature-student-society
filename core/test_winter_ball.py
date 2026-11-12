@@ -1,6 +1,6 @@
-"""The Winter Ball event links through to the Winter Ball page.
+"""The Bridgemas Formal event links through to the Bridgemas Formal page.
 
-The site menu has ``href="/winter-ball/"`` on every page, so these tests
+The site menu has ``href="/bridgemas-formal/"`` on every page, so these tests
 never look for that string alone: they check the link around the event's
 title, and that the event's own address is gone from the page.
 """
@@ -163,26 +163,26 @@ class BallLinkTests(BallTestCase):
 
     def test_event_page_has_a_banner_to_the_ball_page(self):
         response = self.client.get(self.ball.get_absolute_url())
-        self.assertContains(response, "This is the Winter Ball")
-        self.assertContains(response, f'<a href="{self.ball_page}">Winter Ball page</a>')
+        self.assertContains(response, "This is the Bridgemas Formal")
+        self.assertContains(response, f'<a href="{self.ball_page}">Bridgemas Formal page</a>')
         response = self.client.get(self.other.get_absolute_url())
-        self.assertNotContains(response, "This is the Winter Ball")
+        self.assertNotContains(response, "This is the Bridgemas Formal")
 
     def test_event_page_has_no_banner_when_the_tab_is_hidden(self):
         self.set_tab("hidden")
         response = self.client.get(self.ball.get_absolute_url())
-        self.assertNotContains(response, "This is the Winter Ball")
+        self.assertNotContains(response, "This is the Bridgemas Formal")
 
     def test_whatsapp_share_points_at_the_ball_page(self):
         self.client.force_login(self.member)
         response = self.client.get(self.ball.get_absolute_url())
-        self.assertIn("/winter-ball/", response.context["share_url"])
+        self.assertIn("/bridgemas-formal/", response.context["share_url"])
         self.assertNotIn(self.ball.slug, response.context["share_url"])
         # The sender can't know who will tap it: members-only means no.
         self.set_tab("members")
         response = self.client.get(self.ball.get_absolute_url())
         self.assertIn(self.ball.slug, response.context["share_url"])
-        self.assertNotIn("/winter-ball/", response.context["share_url"])
+        self.assertNotIn("/bridgemas-formal/", response.context["share_url"])
 
     def test_a_busy_month_looks_the_ball_up_once(self):
         # Every event on the page asks "are you the ball?"; the answer is
@@ -220,7 +220,7 @@ class BallLinkTests(BallTestCase):
     def test_mailer_link_is_the_ball_page(self):
         request = RequestFactory().get("/")
         self.assertEqual(
-            panel_services.event_link(request, self.ball), "http://testserver/winter-ball/",
+            panel_services.event_link(request, self.ball), "http://testserver/bridgemas-formal/",
         )
         self.assertEqual(
             panel_services.event_link(request, self.other),
@@ -238,7 +238,7 @@ class BallLinkTests(BallTestCase):
         self.move(self.ball, days=6)  # inside the mailer's two weeks
         request = RequestFactory().get("/")
         _subject, body = panel_services.build_whats_on_email(request)
-        self.assertIn("[RSVP and details](http://testserver/winter-ball/)", body)
+        self.assertIn("[RSVP and details](http://testserver/bridgemas-formal/)", body)
         self.assertNotIn(self.ball.get_absolute_url(), body)
         self.assertIn(
             f"[RSVP and details](http://testserver{self.other.get_absolute_url()})", body,
@@ -252,7 +252,7 @@ class BallPageTests(BallTestCase):
     def test_logged_out_visitor_sees_the_date_and_a_login_link(self):
         response = self.page()
         self.assertContains(response, "Churchill College")
-        self.assertContains(response, "?next=/winter-ball/")
+        self.assertContains(response, "?next=/bridgemas-formal/")
         self.assertContains(response, "Log in to reserve your place")
         self.assertNotContains(response, 'class="ball-rsvp"')
 

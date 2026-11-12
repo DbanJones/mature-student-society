@@ -40,7 +40,7 @@ from core.models import (
     TermsRevision,
     TermsVersion,
 )
-from core import ball, emailbody, mailinglist
+from core import ball, emailbody, mailinglist, navlinks
 from core.net import absolute_url
 from core.pictures import enable_uploads
 from core.richtext import richtext_problem
@@ -62,6 +62,7 @@ from .forms import (
     MapSettingsForm,
     MemberEditForm,
     MessagingSettingsForm,
+    NavLabelsForm,
     ListPasteForm,
     OldListUploadForm,
     PictureForm,
@@ -1048,7 +1049,8 @@ def pages(request):
             layout = layout_for(page["key"])
             keys = [item["key"] for item in layout if item["kind"] == "text"]
             rows.append({
-                "kind": "fixed", "key": page["key"], "title": page["title"], "url": reverse(page["url"]),
+                "kind": "fixed", "key": page["key"], "url": reverse(page["url"]),
+                "title": navlinks.title_for(page["key"], page["title"]),
                 "note": page.get("note", ""),
                 "links": [(label, reverse(name)) for label, name in page.get("links", [])],
                 "count": len(keys),
@@ -1330,6 +1332,7 @@ def navigation(request):
         "nav_active": "panel",
         "panel_tab": "navigation",
         "tabs_form": tabs_form,
+        "labels_form": NavLabelsForm(config=config),
         "nav_pages": SitePage.objects.exclude(nav_label=""),
         "banner_form": BannerForm(initial={
             "banner_text": config.banner_text,
@@ -1348,7 +1351,7 @@ def navigation(request):
 
 @portal_admin_required
 def ball_event(request):
-    """Which calendar event the Winter Ball page shows."""
+    """Which calendar event the Bridgemas Formal page shows."""
     config = SiteConfig.get()
     if request.method == "POST":
         form = BallEventForm(request.POST, config=config)
@@ -1360,7 +1363,7 @@ def ball_event(request):
                 target=chosen.title if chosen else "",
                 detail="chosen by hand" if chosen else "found automatically",
             )
-            messages.success(request, "Winter Ball event saved.")
+            messages.success(request, f"{navlinks.label('ball', config)} event saved.")
             return redirect("panel:ball_event")
     else:
         form = BallEventForm(config=config)
@@ -2491,6 +2494,27 @@ def banner(request):
     messages.success(
         request, "Banner saved." if config.banner_text else "Banner cleared."
     )
+    return redirect("panel:navigation")
+
+
+@portal_admin_required
+@require_POST
+def nav_labels(request):
+    """The admins' own names for the built-in menu links."""
+    config = SiteConfig.get()
+    form = NavLabelsForm(request.POST, config=config)
+    if not form.is_valid():
+        messages.error(request, f"Couldn't save the link names: keep each to {navlinks.LABEL_MAX} characters or fewer.")
+        return redirect("panel:navigation")
+    changed = form.apply(config)
+    if changed:
+        AuditLog.record(
+            request.user, "update_nav_labels",
+            detail="; ".join(f"{old} -> {new}" for old, new in changed)[:250],
+        )
+        messages.success(request, "Link names saved.")
+    else:
+        messages.info(request, "No link names changed.")
     return redirect("panel:navigation")
 
 
