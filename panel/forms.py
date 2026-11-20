@@ -1,13 +1,13 @@
 """Forms for the society admin panel."""
 
 from django import forms
+from django.db import models
 from django.conf import settings
-from django.core import validators
 from django.urls import reverse_lazy
 from django.utils.text import slugify
 
 from accounts.forms import clean_mobile_number
-from accounts.models import User
+from accounts.models import Flair, User
 from core import ball, emailbody, navlinks
 from core.models import (
     BUILTIN_TABS,
@@ -44,31 +44,22 @@ class MemberEditForm(forms.ModelForm):
 
 
 class MailerForm(forms.Form):
-    """The editable What's On draft: recipient, subject and the body, in Markdown."""
+    """The editable What's On draft: the subject and the body, in Markdown.
+    It always goes to everyone: the website's members and the mailing list,
+    each person once (services.mailer_recipients("both"))."""
 
-    audience = forms.ChoiceField(
-        label="To", widget=forms.RadioSelect, initial="both",
-        choices=[
-            ("members", "Website members"),
-            ("old", "The old mailing list, everyone still on it"),
-            ("old_new", "The old mailing list, only those not yet on the website"),
-            ("both", "Both: website members and the old list, each person once"),
-            ("address", "One address: the society's mailing list, or a check"),
-        ],  # the view adds today's counts to the labels
-    )
-    recipient = forms.CharField(required=False, label="Address", help_text="Only for “One address”.")
     subject = forms.CharField(max_length=200)
     body = forms.CharField(
         strip=False,
         widget=forms.Textarea(attrs={
             "class": "mailer-body", "rows": 24, "spellcheck": "false",
             "data-editor": reverse_lazy("panel:mailer_preview"),
-            "data-editor-frame": "subject,audience",
+            "data-editor-frame": "subject",
             "data-editor-tools": "Bold,Italic,Heading,List,Quote,Link",
         }),
         help_text="Links show as words, so Outlook can't garble them: use the Link button. "
                   "A link on a line of its own becomes a button. Or paste a complete HTML email "
-                  "(starting <!DOCTYPE html> or <html>) and it is sent in your own design.",
+                  "(starting &lt;!DOCTYPE html&gt; or &lt;html&gt;) and it is sent in your own design.",
     )
     instructions = forms.CharField(
         required=False, label="Instructions for the AI", max_length=1000,
@@ -103,21 +94,6 @@ class MailerForm(forms.Form):
         if not text.strip():
             raise forms.ValidationError("There is nothing to send yet.")
         return body
-
-    def clean(self):
-        data = super().clean()
-        recipient = (data.get("recipient") or "").strip()
-        if data.get("audience") != "address":
-            data["recipient"] = recipient  # kept for the form, never used
-        elif not recipient:
-            self.add_error("recipient", "Give the address to send to.")
-        else:
-            try:
-                validators.validate_email(recipient)
-            except forms.ValidationError:
-                self.add_error("recipient", "That isn't an email address.")
-            data["recipient"] = recipient
-        return data
 
 
 class TagAdminForm(forms.ModelForm):
@@ -471,6 +447,78 @@ class BannerForm(forms.Form):
         widget=forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
         help_text="Leave blank to show it until you clear the text.",
     )
+
+
+class PasswordHelpForm(forms.Form):
+    """Where an admin sends a member a link to set a new password. The
+    address may differ from the one on file (they wrote from another): it
+    then becomes their address, so it must not be another account's."""
+
+    email = forms.EmailField(label="Send the link to", max_length=254)
+
+    def __init__(self, *args, member=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.member = member
+
+    def clean_email(self):
+        email = self.cleaned_data["email"].strip()
+        if email.lower() == (self.member.email or "").strip().lower():
+            return self.member.email or email
+        other = (
+            User.objects.filter(models.Q(email__iexact=email) | models.Q(username__iexact=email))
+            .exclude(pk=self.member.pk).first()
+        )
+        if other:
+            self.other = other
+            raise forms.ValidationError(
+                f"Another account, {other.get_full_name() or other.username}, already uses {email}. "
+                "If it is the same person, they have two accounts: open that one instead."
+            )
+        return email
+
+
+FLAIR_EMOJI = ["🏆", "⭐", "🎉", "🦁", "🍽️", "📚", "🎭", "🎶", "🏃", "🌱", "💡", "🤝", "❤️", "🧭", "🎓", "☕"]
+
+
+class FlairForm(forms.ModelForm):
+    """Make or change a flair."""
+
+    class Meta:
+        model = Flair
+        fields = ["emoji", "name", "colour", "description"]
+        labels = {"emoji": "Emoji", "name": "Name", "colour": "Colour", "description": "What it's for"}
+        error_messages = {
+            "emoji": {"required": "Pick an emoji: it is what people see first."},
+            "name": {"required": "Give the flair a name."},
+        }
+        widgets = {
+            "emoji": forms.TextInput(attrs={"class": "flair-emoji-input", "autocomplete": "off"}),
+            "name": forms.TextInput(attrs={"placeholder": "e.g. Supper Club regular", "maxlength": 40}),
+            "colour": forms.RadioSelect(attrs={"class": "flair-colours"}),
+            "description": forms.TextInput(attrs={"placeholder": "e.g. Came to ten Supper Clubs", "maxlength": 160}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # A browser counts an emoji in UTF-16 units, so its maxlength would cut
+        # a family or a flag short; the server's count (in characters) decides.
+        self.fields["emoji"].widget.attrs.pop("maxlength", None)
+
+    def clean_emoji(self):
+        emoji = "".join(self.cleaned_data.get("emoji", "").split())
+        if not emoji:
+            raise forms.ValidationError("Pick an emoji: it is what people see first.")
+        return emoji
+
+    def clean_name(self):
+        name = " ".join(self.cleaned_data.get("name", "").split())
+        clash = Flair.objects.filter(name__iexact=name).exclude(pk=self.instance.pk).first()
+        if clash:
+            raise forms.ValidationError(f"There is already a flair called {clash.name}.")
+        return name
+
+    def clean_description(self):
+        return " ".join(self.cleaned_data.get("description", "").split())
 
 
 class TermDatesForm(forms.Form):

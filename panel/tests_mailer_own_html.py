@@ -90,12 +90,7 @@ class OwnHtmlMailerTests(PanelTestCase):
         self.assertIn("/unsubscribe/", page)
         self.assertIn("img-src https:", response["Content-Security-Policy"])
 
-    def test_one_address_gets_no_footer_and_size_is_capped(self):
-        self.client.post(reverse("panel:mailer"), {
-            "audience": "address", "recipient": "someone@example.org",
-            "subject": "Ball", "body": OWN, "action": "send",
-        })
-        self.assertNotIn("/unsubscribe/", html_part(mail.outbox[0]))
+    def test_size_is_capped(self):
         # many more "<" than Markdown may have is fine; an enormous paste is not
         many = "<html><body>" + "<p>x</p>" * 2000 + "</body></html>"
         self.assertIsNone(emailbody.body_problem(many))

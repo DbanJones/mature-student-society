@@ -23,6 +23,7 @@ PANEL_GROUPS = [
         ("members", "Members", "panel:members"),
         ("waitlist", "Waitlist", "panel:waitlist"),
         ("invitations", "Invitations", "panel:invitations"),
+        ("flairs", "Flairs", "panel:flairs"),
         ("whatsapp", "WhatsApp", "panel:whatsapp_requests"),
         ("surveys", "Surveys", "panel:surveys"),
         ("mailing_list", "Mailing list", "panel:mailing_list"),

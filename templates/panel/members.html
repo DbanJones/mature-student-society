@@ -118,6 +118,7 @@
             <td>
               <div class="row-actions">
                 <a class="btn btn-small btn-ghost" href="{% url 'panel:member_edit' member.pk %}">Edit</a>
+                <a class="btn btn-small btn-ghost" href="{% url 'panel:member_edit' member.pk %}#login-help" title="Send them a link to set a new password">Log-in help</a>
                 {% if user.is_super_admin %}
                   <form method="post" action="{% url 'panel:member_toggle_admin' member.pk %}">
                     {% csrf_token %}

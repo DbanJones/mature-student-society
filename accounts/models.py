@@ -418,3 +418,67 @@ class Invitation(models.Model):
 
     def __str__(self):
         return f"{self.inviter} invited {self.email}"
+
+
+class Flair(models.Model):
+    """A little badge the committee gives members to show on their profile:
+    "Supper Club regular", "Founding member", "Quiz champion".
+
+    Admins make flairs on Admin -> People -> Flairs and give them from there
+    or from a member's page. A member can hide one they would rather not
+    show (MemberFlair.hidden), but only an admin can give or take one.
+    """
+
+    class Colour(models.TextChoices):
+        GOLD = "gold", "Gold"
+        GREEN = "green", "Green"
+        BLUE = "blue", "Blue"
+        PURPLE = "purple", "Purple"
+        PINK = "pink", "Pink"
+        RED = "red", "Red"
+        GREY = "grey", "Grey"
+
+    emoji = models.CharField(max_length=8, default="✨")
+    name = models.CharField(max_length=40, unique=True)
+    description = models.CharField(
+        max_length=160, blank=True,
+        help_text="What it is for, in a sentence. Shown when someone points at it.",
+    )
+    colour = models.CharField(max_length=8, choices=Colour.choices, default=Colour.GOLD)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return f"{self.emoji} {self.name}".strip()
+
+
+class MemberFlair(models.Model):
+    """One flair given to one member."""
+
+    member = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="flair_awards",
+    )
+    flair = models.ForeignKey(Flair, on_delete=models.CASCADE, related_name="awards")
+    note = models.CharField(
+        max_length=160, blank=True,
+        help_text="Why they have it, in a few words. Shown on their profile.",
+    )
+    given_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+    )
+    given_at = models.DateTimeField(default=timezone.now)
+    hidden = models.BooleanField(default=False, help_text="The member chose not to show it.")
+
+    class Meta:
+        ordering = ["given_at", "pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["member", "flair"], name="one_of_each_flair_per_member"),
+        ]
+
+    def __str__(self):
+        return f"{self.flair} for {self.member}"

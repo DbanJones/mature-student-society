@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import flair_views, login_views, views
 
 app_name = "panel"
 
@@ -28,6 +28,12 @@ urlpatterns = [
     path("members/<int:pk>/delete/", views.member_delete, name="member_delete"),
     path("members/<int:pk>/reset-whatsapp/", views.member_reset_whatsapp, name="member_reset_whatsapp"),
     path("members/<int:pk>/remind/", views.member_remind, name="member_remind"),
+    path("members/<int:pk>/password/", login_views.member_password, name="member_password"),
+    path("people/flairs/", flair_views.flair_list, name="flairs"),
+    path("people/flairs/give/", flair_views.flair_give, name="flair_give"),
+    path("people/flairs/<int:pk>/", flair_views.flair_edit, name="flair_edit"),
+    path("people/flairs/<int:pk>/delete/", flair_views.flair_delete, name="flair_delete"),
+    path("people/flairs/taken/<int:pk>/", flair_views.flair_take, name="flair_take"),
     path("members/cleanup/", views.members_cleanup, name="members_cleanup"),
     path("members/bulk/", views.members_bulk, name="members_bulk"),
     path("content/pages/<int:pk>/toggle/", views.page_toggle, name="page_toggle"),

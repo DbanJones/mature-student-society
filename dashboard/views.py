@@ -202,6 +202,7 @@ def home(request):
     context = {
         "nav_active": "dashboard",
         "my_actions": my_actions,
+        "my_flairs": user.flair_awards.filter(hidden=False).select_related("flair"),
         "invite": invites.tools(user, request),
         "formal_requests": formal_requests,
         "formal_attendance": formal_attendance,

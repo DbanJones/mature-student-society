@@ -212,7 +212,13 @@ AUTH_PASSWORD_VALIDATORS = [
 
 # RAVEN_MODE is defined in the Core security section above (it also drives the
 # production hardening). Here we wire the backend + middleware for header mode.
-AUTHENTICATION_BACKENDS = ["django.contrib.auth.backends.ModelBackend"]
+# Email and password, in any case, for associates and for Raven members the
+# committee has given a password (accounts/backends.py). ModelBackend stays
+# second so the sessions it started stay valid.
+AUTHENTICATION_BACKENDS = [
+    "accounts.backends.EmailLoginBackend",
+    "django.contrib.auth.backends.ModelBackend",
+]
 
 if RAVEN_MODE == "header":
     MIDDLEWARE.insert(

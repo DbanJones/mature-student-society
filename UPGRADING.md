@@ -679,6 +679,55 @@ or package.
 After the restart, open the site logged out and check the About menu says
 "Bridgemas Formal", and that `/winter-ball/` lands on the page.
 
+## End-of-November update: password help, flairs, a simpler mailer
+
+Follow "Step by step" above: backup, new code, step 2, **restart**. The
+restart applies two migrations and copies the changed stylesheets. There
+is no new cron line, `.env` setting or package.
+
+| Migration file | What it does |
+|---|---|
+| `accounts/migrations/0011_flairs.py` | Two new tables: the flairs, and which member has which. |
+| `core/migrations/0020_mailing_list_help_text.py` | Changes no tables: only the help text of a setting. |
+
+- **Help someone who can't log in.** Admin -> People -> Members, then
+  "Log-in help" on their row (or "Edit", then the "Help them log in"
+  card). It says how they log in, whether they have a password and when
+  they last logged in. Any admin can then:
+  - **Email them the link**: they get a link to choose a new password,
+    then log in with their email address and that password.
+  - **Show me the link to send**: the same link on screen, with a ready
+    message to paste into a reply or WhatsApp, for when email isn't
+    getting through.
+  If they wrote from a different address, put that address in the box
+  first: it becomes their email on the site (and an associate's login).
+  The link works once, for 3 days, and stops working if they log in
+  before using it; their old password keeps working until then. Only a
+  super admin can do this for a super admin's account. Every link is in
+  the audit log.
+- **Raven members can now log in with a password too**, once the
+  committee sends them a link: they use the "Email and password" box on
+  the login page. This is the way back in for someone who has left the
+  University. The email address can be typed in any case (before this,
+  "Ann@Example.org" didn't match ann@example.org). Nobody is logged out
+  by the upgrade.
+- **Flairs.** Admin -> People -> Flairs: make a flair (an emoji, a name,
+  a colour and what it's for), then give it to members, from that page
+  or from a member's page. They get a notification, and it shows on
+  their profile, by their name in the members directory and on their
+  dashboard. A member can hide one from their profile; only admins give
+  or take them.
+- **The mailer always goes to everyone**: the website's members and the
+  old mailing list, each person once (what "Both" did before). The choice
+  of who it goes to is gone, and so is "One address": to check a mailer,
+  use "Send a test to me". The mailer never posts to mss-members@srcf.net,
+  so don't send the What's On to the list as well. The download under
+  the mailer is now two plain choices (everyone it reaches, and the
+  people who stopped it), folded away until you need it.
+
+After the restart: open a member's page in the panel and check the "Help
+them log in" card is there, and that People has a Flairs tab.
+
 ## If something goes wrong
 
 - **Something is red on Site health:** each red row says what's wrong and

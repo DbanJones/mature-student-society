@@ -1,31 +1,122 @@
 {% extends "panel/base_panel.html" %}
 
-{% block title %}Edit {{ member.get_full_name|default:member.username }}{% endblock %}
+{% block title %}{{ member.get_full_name|default:member.username }}{% endblock %}
 
 {% block panel_content %}
 <div class="page-head">
   <div>
-    <h1>Edit member</h1>
+    <p class="small" style="margin-bottom:.4rem"><a href="{% url 'panel:members' %}">&larr; Members</a></p>
+    <h1>{{ member.get_full_name|default:member.username }}</h1>
     <p class="muted">
       <span class="avatar-token">{{ member.initials }}</span>
-      {{ member }} ·
-      {% if member.account_type == 'raven' %}Raven account{% else %}associate account (logs in with email){% endif %}
+      {% if member.account_type == 'raven' %}Raven account{% else %}Associate account (logs in with email){% endif %}
       · joined {{ member.created_at|date:"j M Y" }}
+      {% if member.is_super_admin %}<span class="badge badge-official">Super admin</span>{% elif member.is_portal_admin %}<span class="badge badge-official">Admin</span>{% endif %}
+      {% if member.is_banned %}<span class="badge badge-danger">Banned</span>{% endif %}
     </p>
   </div>
 </div>
 
-<div class="grid grid-2">
+<div class="grid grid-2" style="align-items:start">
+  <div class="card" id="login-help">
+    <h2>Help them log in</h2>
+    <dl class="login-facts">
+      <dt>Logs in with</dt>
+      <dd>
+        {% if login.raven %}Raven, as <code>{{ member.crsid }}</code>{% if login.has_password %}, or their email address and a password{% endif %}{% else %}their email address and a password{% endif %}
+      </dd>
+      <dt>Email</dt>
+      <dd>{{ member.email|default:"none on file" }}</dd>
+      <dt>Password</dt>
+      <dd>{% if login.has_password %}Set{% elif login.raven %}None: Raven only{% else %}Not set yet{% endif %}</dd>
+      <dt>Last logged in</dt>
+      <dd>{% if member.last_login %}{{ member.last_login|date:"j M Y, H:i" }}{% else %}Never{% endif %}</dd>
+    </dl>
+
+    {% if login.shares_email %}
+      <p class="flash flash-warning small">
+        {% for other in login.shares_email %}<a href="{% url 'panel:member_edit' other.pk %}">{{ other.get_full_name|default:other.username }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}
+        also {{ login.shares_email|length|pluralize:"uses,use" }} this email address, so it won't log either of them in.
+        If it is the same person with two accounts, give one of them another address.
+      </p>
+    {% endif %}
+
+    {% if login.blocked %}
+      <p class="flash flash-danger small">This account is banned, so no password will let them in. Unban it on the Members page first.</p>
+    {% elif not login.can_help %}
+      <p class="small muted">Only a super admin can send a password link for a super admin's account.</p>
+    {% else %}
+      <form method="post" action="{% url 'panel:member_password' member.pk %}" class="login-help-form">
+        {% csrf_token %}
+        <p>
+          {{ password_form.email.label_tag }} {{ password_form.email }}
+          <span class="helptext">
+            They get a link to choose a new password, then log in with this address and that password.
+            If they wrote to you from another address, put it here: it becomes their email on the site.
+          </span>
+        </p>
+        <div class="actions">
+          <button type="submit" name="how" value="email" class="btn btn-accent btn-small">Email them the link</button>
+          <button type="submit" name="how" value="copy" class="btn btn-ghost btn-small">Show me the link to send</button>
+        </div>
+        <p class="small muted" style="margin:.6rem 0 0">
+          The link works once, for {{ login.lifetime }}, and stops working if they log in before using it.
+          Their old password{% if login.raven %} and Raven{% endif %} keep working until then.
+          {% if login.raven %}With a password, a Raven member can also log in with their email address: useful once they have left the University.{% endif %}
+        </p>
+      </form>
+    {% endif %}
+  </div>
+
   <div class="card">
+    <h2>Details</h2>
     <form method="post">
       {% csrf_token %}
       {{ form.as_p }}
       <button type="submit" class="btn btn-accent">Save changes</button>
       <a class="btn btn-ghost" href="{% url 'panel:members' %}">Cancel</a>
     </form>
+    <p class="small muted" style="margin:.8rem 0 0">Changing an associate's email also changes the address they log in with.</p>
   </div>
+
+  <div class="card" id="flairs">
+    <h2>Flairs</h2>
+    {% if awards %}
+      <ul class="flair-admin-list">
+        {% for award in awards %}
+          <li>
+            {% include "members/_flair.html" with flair=award.flair %}
+            <span class="small muted">
+              {% if award.note %}{{ award.note }} · {% endif %}given {{ award.given_at|date:"j M Y" }}{% if award.given_by %} by {{ award.given_by.get_full_name|default:award.given_by.username }}{% endif %}{% if award.hidden %} · <em>they have hidden it</em>{% endif %}
+            </span>
+            <form method="post" action="{% url 'panel:flair_take' award.pk %}" class="inline-form">
+              {% csrf_token %}
+              <input type="hidden" name="next" value="{% url 'panel:member_edit' member.pk %}#flairs">
+              <button type="submit" class="linklike small" data-confirm="Take the {{ award.flair.name }} flair from {{ member.get_full_name|default:member.username }}?">Take back</button>
+            </form>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="small muted">No flairs yet.</p>
+    {% endif %}
+    {% if flairs_to_give %}
+      <form method="post" action="{% url 'panel:flair_give' %}" class="flair-give">
+        {% csrf_token %}
+        <input type="hidden" name="member" value="{{ member.pk }}">
+        <input type="hidden" name="next" value="{% url 'panel:member_edit' member.pk %}#flairs">
+        <select name="flair" aria-label="Flair to give" required>
+          {% for flair in flairs_to_give %}<option value="{{ flair.pk }}">{{ flair.emoji }} {{ flair.name }}</option>{% endfor %}
+        </select>
+        <input type="text" name="note" maxlength="160" placeholder="Why? (optional)" aria-label="Why they have it">
+        <button type="submit" class="btn btn-small">Give flair</button>
+      </form>
+    {% endif %}
+    <p class="small" style="margin:.7rem 0 0"><a href="{% url 'panel:flairs' %}">Make a new flair</a></p>
+  </div>
+
   <div class="card">
-    <h3>Account facts</h3>
+    <h2>Account facts</h2>
     <ul class="small">
       <li>Username: <code>{{ member.username }}</code></li>
       {% if member.crsid %}<li>CRSid: <code>{{ member.crsid }}</code></li>{% endif %}
@@ -39,12 +130,11 @@
         {% endif %}
       </li>
     </ul>
-    <p class="small muted">Changing an associate's email also changes the address they log in with.</p>
   </div>
 </div>
 
 <div class="card" style="margin-top:1rem">
-  <h3>Activity</h3>
+  <h2>Activity</h2>
   {% if timeline %}
     <ul class="audit-list">
       {% for item in timeline %}

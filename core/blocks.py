@@ -355,9 +355,9 @@ BLOCKS = {
         "their University account — no separate registration needed."),
     "login.members_note": _block("login", "University members card note", "plain",
         "First time here? Signing in creates your portal account automatically."),
-    "login.associates_text": _block("login", "Partners and family card text", "plain",
-        "Partners and family members with an approved associate account log in with their email "
-        "address and password."),
+    "login.associates_text": _block("login", "Email and password card text", "plain",
+        "Partners and family members with an associate account log in here with their email "
+        "address and password, as does anyone the committee has sent a password link."),
     "waitlist.title": _block("waitlist", "Page title", "plain", "Partners & family — join the waitlist",
                              required=True),
     "waitlist.lede": _block("waitlist", "Introduction", "plain",

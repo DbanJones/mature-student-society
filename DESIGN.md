@@ -339,6 +339,21 @@ bounds, never `__year`, for the SRCF's MySQL. `static/js/minutes.js`
 autosaves each item form to `minutes:item_save`; the same form posts
 normally without it.
 
+Logging in with a password goes through `accounts.backends.EmailLoginBackend`
+(username or email address, any case; an address two accounts share logs
+neither in). Django's `ModelBackend` stays second in AUTHENTICATION_BACKENDS
+so sessions it started stay valid. Admins help a locked-out member from
+their page in the panel (`panel/login_views.py`): a set-password link
+(Django's reset token, `PASSWORD_RESET_TIMEOUT`) emailed or shown to copy,
+built from SITE_URL. Super admins' accounts are left to super admins.
+
+Flairs are `accounts.Flair` (emoji, name, one of seven colours) and
+`accounts.MemberFlair` (who has it, who gave it, a note, and whether the
+member hid it). `accounts/flairs.py` gives, takes and fetches them; any list
+of members that shows flairs uses `flairs.shown(queryset)`, which fetches
+them all in one query. The colours are `.flair-<colour>` in base.css, with
+dark-mode versions.
+
 The names of the built-in menu links live in `core/navlinks.py`: a key
 and a built-in name for each. Admins rename them on Admin → Content →
 Navigation, which stores only the changed names on
@@ -538,8 +553,9 @@ group pages.
   `panel.sheets`, which reads .xlsx and .csv without a library) is a second
   audience, de-duplicated against members by address or CRSid; anyone can
   unsubscribe an address at `/unsubscribe/` and undo it from the emailed
-  link. No Mailman list is needed, though "One address" can still post to
-  one.
+  link. Every send goes to both, each person once
+  (`services.mailer_recipients("both")`); there is no choice of audience,
+  and the mailer never posts to a Mailman list.
 - **SQLite locally / Postgres on SRCF** via `DB_ENGINE`; no ORM features that
   differ between them.
 - **Member Markdown is triple-guarded** (core/templatetags/md.py): the source

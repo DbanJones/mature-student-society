@@ -121,8 +121,16 @@ table.data input[type="checkbox"] { width: auto; }
 .picture-card input[readonly] { margin-top: .4rem; font-family: ui-monospace, monospace; font-size: .78rem; }
 
 /* the Mailer tab's download form */
-.download-form p { margin: 0 0 .7rem; }
+.download-form p { margin: 0 0 .5rem; }
 .download-form select { width: auto; max-width: 100%; }
+/* The mailer: who it goes to, then the folded-away downloads. */
+.mailer-to { display: flex; gap: .8rem; align-items: baseline; margin: 0 0 .6rem; padding: .7rem .9rem; border-radius: var(--radius-small); background: var(--sage-100); }
+.mailer-to > span:last-child { display: flex; flex-direction: column; gap: .15rem; }
+.mailer-to-label { font-weight: 700; font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-soft); }
+.mailer-download { margin-top: 1.2rem; }
+.mailer-download > summary { cursor: pointer; }
+.mailer-download[open] > summary { margin-bottom: .6rem; }
+.download-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; }
 
 /* --- the society's mailing list ------------------------------------------- */
 .ml-owed { border-top: 1px solid var(--line); padding-top: .8rem; margin-top: .8rem; }
@@ -321,3 +329,42 @@ a.ml-tile:hover, a.ml-tile:focus-visible { border-color: var(--sage); }
 .hs-fold[open] > summary::after { content: "Hide"; }
 .hs-fold[open] > summary { margin-bottom: .6rem; }
 .hs-fold .hs-vitals, .hs-fold .hs-trends { margin-top: .4rem; }
+
+/* Help them log in (Members -> a member's page) */
+.login-facts { display: grid; grid-template-columns: auto 1fr; gap: .25rem .9rem; margin: 0 0 1rem; font-size: .92rem; }
+.login-facts dt { color: var(--ink-soft); }
+.login-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.login-help-form p { margin: 0 0 .7rem; }
+.copy-box { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .85rem; }
+.inline-form { display: inline; margin: 0; }
+
+/* Flairs (People -> Flairs, and a member's page) */
+.flair-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem); gap: 1rem; align-items: start; }
+@media (max-width: 860px) { .flair-layout { grid-template-columns: 1fr; } .flair-new { order: -1; } }
+.flair-catalogue { display: grid; gap: .7rem; }
+.flair-catalogue > .card + .card, .flair-layout > .card { margin-top: 0; }
+.flair-card-head { display: flex; gap: .4rem .8rem; align-items: center; flex-wrap: wrap; }
+.flair-card-head .flair { font-size: .9rem; }
+.flair-holders { list-style: none; margin: .7rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .35rem; }
+.flair-holders li { display: inline-flex; align-items: center; gap: .15rem; padding: .1rem .2rem .1rem .6rem; border: 1px solid var(--line); border-radius: 99px; font-size: .85rem; background: var(--card); }
+.flair-take { border: 0; background: none; color: var(--ink-soft); cursor: pointer; font-size: 1rem; line-height: 1; padding: .1rem .35rem; border-radius: 99px; }
+.flair-take:hover { color: var(--danger); background: var(--danger-soft); }
+.flair-give { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; margin-top: .7rem; }
+.flair-give input[name="member_text"], .flair-give select { flex: 2 1 12rem; width: auto; }
+.flair-give input[name="note"] { flex: 3 1 12rem; width: auto; }
+.flair-admin-list { list-style: none; margin: 0 0 .4rem; padding: 0; display: grid; gap: .5rem; }
+.flair-admin-list li { display: flex; gap: .3rem .6rem; align-items: center; flex-wrap: wrap; }
+.flair-preview-row { display: flex; gap: .7rem; align-items: center; margin: 0 0 .9rem; padding: .7rem .8rem; border-radius: var(--radius-small); background: var(--sage-100); }
+.flair-preview-row .flair { font-size: .95rem; }
+.flair-fields { display: flex; gap: .7rem; }
+.flair-fields p { margin: 0 0 .5rem; }
+.flair-emoji-field { flex: 0 0 5.5rem; }
+.flair-emoji-input { font-size: 1.3rem; text-align: center; padding-left: .3rem; padding-right: .3rem; }
+.flair-name-field { flex: 1 1 auto; min-width: 0; }
+.flair-picks { display: flex; flex-wrap: wrap; gap: .25rem; margin: 0 0 .9rem; }
+.flair-pick { border: 1px solid var(--line); background: var(--card); border-radius: 8px; font-size: 1.15rem; line-height: 1; padding: .3rem .35rem; cursor: pointer; }
+.flair-pick:hover { border-color: var(--sage-dark); background: var(--sage-100); }
+.flair-colour-field { border: 0; padding: 0; margin: 0 0 .9rem; }
+.flair-colour-field legend { font-weight: 600; font-size: .9rem; margin-bottom: .35rem; color: var(--heading); padding: 0; }
+.flair-swatch { display: inline-flex; align-items: center; gap: .25rem; margin: 0 .5rem .4rem 0; font-weight: 400; cursor: pointer; }
+.flair-swatch input { width: auto; margin: 0; }

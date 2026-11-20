@@ -1071,13 +1071,6 @@ def send_test(request, config, subject, body, audience, to):
         raise RuntimeError("The email backend did not accept this message.")
 
 
-def send_one(request, config, subject, body, to):
-    """The mailer to a single address (a list, or a check), as is."""
-    text, html = render_mailer(request, config, subject, body)
-    if mailer_message(request, config, subject, text, [to], to=to, html=html).send() != 1:
-        raise RuntimeError("The email backend did not accept this message.")
-
-
 def describe_sent(sent):
     """'118 members + 40 on the old list'."""
     parts = []

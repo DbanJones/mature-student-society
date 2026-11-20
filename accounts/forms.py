@@ -32,7 +32,10 @@ def clean_mobile_number(raw):
 
 
 class AssociateLoginForm(AuthenticationForm):
-    """Email + password login for associate accounts (username IS the email)."""
+    """Email + password login: associates (username IS the email), and
+    Raven members the committee has given a password. The email address may
+    be typed in any case; accounts.backends.EmailLoginBackend does the
+    matching."""
 
     error_messages = {
         "invalid_login": "That email and password didn't match. Passwords are "

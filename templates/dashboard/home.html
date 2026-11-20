@@ -17,6 +17,11 @@
           {% if user.college %}{{ user.get_college_display }}{% endif %}
           {% if user.is_portal_admin %}{% if user.college %} &middot; {% endif %}<span class="badge badge-official">Committee admin</span>{% endif %}
         </p>
+        {% if my_flairs %}
+          <ul class="flairs dash-flairs" aria-label="Your flairs">
+            {% for award in my_flairs %}<li>{% include "members/_flair.html" with flair=award.flair %}</li>{% endfor %}
+          </ul>
+        {% endif %}
       </div>
     </div>
     <div class="actions">

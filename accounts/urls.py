@@ -19,4 +19,5 @@ urlpatterns = [
     path("waitlist/thanks/", views.waitlist_done, name="waitlist_done"),
     path("set-password/<uidb64>/<token>/", views.SetPasswordView.as_view(), name="set_password"),
     path("whatsapp/", views.whatsapp, name="whatsapp"),
+    path("flairs/<int:pk>/", views.flair_visibility, name="flair_visibility"),
 ]

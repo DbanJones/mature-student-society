@@ -229,3 +229,6 @@ details.dash-card[open] > summary { margin-bottom: .5rem; }
   .dash-card .eyebrow { color: var(--sage-dark); }
   .invite-card { border-color: #6d5316; }
 }
+
+/* Flairs in the dashboard's welcome banner: light pills on the dark green. */
+.dash-flairs { margin-top: .5rem; }

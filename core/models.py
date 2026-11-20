@@ -65,8 +65,8 @@ class SiteConfig(models.Model):
     contact_email = models.EmailField(default="maturesoc@cambridgesu.co.uk")
     mailing_list_address = models.EmailField(
         default="mss-members@srcf.net", blank=True,
-        help_text="The society's mailing list, which the What's On mailer can post to "
-                  "(Mailer → “One address”). The mailer also reaches members directly.",
+        help_text="The society's Mailman list, kept in step on Admin → People → Mailing list. "
+                  "The What's On mailer doesn't post to it: it reaches everyone directly.",
     )
     whatsapp_group_link = models.URLField(
         blank=True,

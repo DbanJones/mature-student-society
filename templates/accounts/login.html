@@ -23,7 +23,7 @@
   </div>
 
   <div class="card">
-    <h2>Associates</h2>
+    <h2>Email and password</h2>
     {% text "login.associates_text" as associates_text %}{% if associates_text %}<p>{{ associates_text }}</p>{% endif %}
     <form method="post" action="{% url 'accounts:login' %}">
       {% csrf_token %}
@@ -44,8 +44,9 @@
     <hr class="divider">
     <p class="small muted">No CRSid and no account yet?
        <a href="{% url 'accounts:waitlist' %}">Join the associate waitlist</a>.<br>
-       Forgotten your password? Email
-       <a href="mailto:{{ site_config.contact_email }}">{{ site_config.contact_email }}</a>.</p>
+       Forgotten your password, or can't use Raven any more? Email
+       <a href="mailto:{{ site_config.contact_email }}">{{ site_config.contact_email }}</a>
+       and the committee will send you a link to set a new one.</p>
   </div>
 </div>
 

@@ -578,19 +578,19 @@ class MailerTests(PanelTestCase):
     def test_send_records_maillog_and_audit(self):
         self.client.force_login(self.admin)
         response = self.client.post(reverse("panel:mailer"), {
-            "audience": "address", "recipient": "soc-mss-members@srcf.net",
             "subject": "MSS: What's On — test",
             "body": "Hello all,\n\nNothing this week.",
             "action": "send",
         })
         self.assertRedirects(response, reverse("panel:mailer"))
         self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(mail.outbox[0].to, ["soc-mss-members@srcf.net"])
+        self.assertEqual(sorted(mail.outbox[0].bcc), ["adm1@cam.ac.uk", "mem1@cam.ac.uk"])
 
         log = MailLog.objects.get()
         self.assertTrue(log.ok)
         self.assertEqual(log.sent_by, self.admin)
-        self.assertEqual(log.recipients, "soc-mss-members@srcf.net")
+        self.assertEqual(log.recipients, "2 members")
+        self.assertEqual(log.audience, "both")
         self.assertTrue(
             AuditLog.objects.filter(actor=self.admin, action="send_mailer").exists()
         )
@@ -646,7 +646,7 @@ class MailerEmailTests(PanelTestCase):
         self.assertEqual(sorted(message.bcc), ["adm1@cam.ac.uk", "mem1@cam.ac.uk"])
         self.assertEqual(message.recipients(), message.bcc)
 
-    def test_test_send_and_one_address_carry_an_html_part(self):
+    def test_test_send_carries_an_html_part(self):
         self._post(action="test")
         test_copy = mail.outbox[-1]
         self.assertEqual(test_copy.recipients(), ["adm1@cam.ac.uk"])
@@ -657,18 +657,16 @@ class MailerEmailTests(PanelTestCase):
         self.assertIn("em-muted em-rule", html)
         self.assertIn(">What&#x27;s On — test</h1>", html)  # no "[Test]" inside the email
         self.assertEqual(re.findall(VISIBLE_ADDRESS, html), [])
-
-        self._post(audience="address", recipient="list@lists.example.org")
-        one = mail.outbox[-1]
-        self.assertEqual(one.to, ["list@lists.example.org"])
-        self.assertEqual(one.body, "Hello all")
-        html = html_part(one)
-        # The paragraph style now also breaks a long unbroken word, so one
+        # The paragraph style also breaks a long unbroken word, so one
         # cannot make the email wider than a phone.
         self.assertIn(
             "<p style=\"margin:0 0 14px;overflow-wrap:anywhere;word-break:break-word;\">Hello all</p>", html)
-        self.assertNotIn("em-muted em-rule", html)  # the list adds its own footer: none of ours
-        self.assertNotIn("unsubscribe here", html)
+
+    def test_a_stray_audience_or_address_is_ignored_it_goes_to_everyone(self):
+        response = self._post(audience="address", recipient="list@lists.example.org")
+        self.assertContains(response, "handed to the mail server for 2 members")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertNotIn("list@lists.example.org", mail.outbox[0].recipients())
 
     def test_old_list_copy_has_its_own_footer(self):
         from panel.models import OldSubscriber
@@ -805,7 +803,10 @@ class MailerEmailTests(PanelTestCase):
     def test_mailer_page_offers_the_editor_and_preview(self):
         response = self.client.get(reverse("panel:mailer"))
         self.assertContains(response, 'data-editor="/admin/mailer/preview/"')
-        self.assertContains(response, 'data-editor-frame="subject,audience"')
+        self.assertContains(response, 'data-editor-frame="subject"')
+        self.assertContains(response, "Everyone, each person once: 2 people.")
+        self.assertNotContains(response, 'type="radio" name="audience"')  # nothing to choose
+        self.assertNotContains(response, 'name="recipient"')
         self.assertContains(response, 'data-editor-tools="Bold,Italic,Heading,List,Quote,Link"')
         self.assertContains(response, "Open preview in a new tab")
         self.assertContains(response, 'formaction="/admin/mailer/preview/"')
@@ -840,7 +841,6 @@ class MailerAIDraftTests(PanelTestCase):
 
     def _draft(self, **extra):
         data = {
-            "audience": "address", "recipient": "soc-mss-members@srcf.net",
             "subject": "MSS: What's On — test",
             "body": "Hello all,\n\nPub night on Friday.",
             "action": "ai_draft",
@@ -848,10 +848,12 @@ class MailerAIDraftTests(PanelTestCase):
         data.update(extra)
         return self.client.post(reverse("panel:mailer"), data)
 
-    def test_ai_draft_keeps_the_chosen_audience(self):
+    def test_ai_draft_keeps_the_draft_going_to_everyone(self):
         with mock.patch("panel.ai.draft_email", return_value="Short and sweet."):
-            response = self._draft(audience="both", recipient="")
-        self.assertRegex(response.content.decode(), r'value="both"[^>]*checked')
+            response = self._draft()
+        self.assertContains(response, "Short and sweet.")
+        self.assertContains(response, "Everyone, each person once")
+        self.assertEqual(len(mail.outbox), 0)
 
     def test_ai_draft_takes_the_editors_instructions(self):
         with mock.patch("panel.ai.draft_email", return_value="Short and sweet.") as draft:
@@ -1873,7 +1875,6 @@ class MailerDeliveryTests(TestCase):
 
     def test_a_test_send_goes_to_the_admin_alone_and_keeps_the_draft(self):
         page = self.client.post(reverse("panel:mailer"), {
-            "audience": "address", "recipient": "list@lists.srcf.net",
             "subject": "What's On", "body": "Hello all", "action": "test",
         })
         self.assertEqual(page.status_code, 200)
@@ -1881,7 +1882,7 @@ class MailerDeliveryTests(TestCase):
         self.assertEqual(mail.outbox[0].to, ["ada@cam.ac.uk"])
         self.assertEqual(mail.outbox[0].subject, "[Test] What's On")
         self.assertContains(page, "Test sent to ada@cam.ac.uk")
-        self.assertContains(page, 'value="list@lists.srcf.net"')  # the draft is still there
+        self.assertContains(page, "Hello all</textarea>")  # the draft is still there
         self.assertEqual(MailLog.objects.get().recipients, "ada@cam.ac.uk")
         self.assertTrue(AuditLog.objects.filter(action="test_mailer").exists())
 
@@ -1897,47 +1898,46 @@ class MailerDeliveryTests(TestCase):
         self.assertNotContains(page, "not being delivered")
         self.assertNotContains(page, "not an srcf.net address")
         self.assertNotContains(page, "bcc'd in batches")
-        # a fresh draft goes to both the old list and the website's members
-        self.assertEqual(page.context["form"].initial["audience"], "both")
+        # a fresh draft goes to everyone: the website's members and the old list
+        self.assertEqual(page.context["reach"], {"members": 1, "old": 0, "total": 1})
+        self.assertContains(page, "Everyone, each person once: 1 person.")
         with override_settings(
             EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
             DEFAULT_FROM_EMAIL="MSS <maturesoc@cambridgesu.co.uk>",
         ):
             self.assertContains(self.client.get(reverse("panel:mailer")), "not an srcf.net address")
 
-    def test_a_test_send_is_the_message_the_audience_gets(self):
+    def test_a_test_send_is_the_message_a_member_gets(self):
         from core.models import SiteConfig
 
         config = SiteConfig.get()
         config.contact_email = "committee@example.org"
         config.save()
-        self.client.post(reverse("panel:mailer"), {
-            "audience": "members", "subject": "What's On", "body": "Hello all", "action": "test",
+        page = self.client.post(reverse("panel:mailer"), {
+            "subject": "What's On", "body": "Hello all", "action": "test",
         })
         member_copy = mail.outbox[-1]
         self.assertEqual(member_copy.recipients(), ["ada@cam.ac.uk"])
         self.assertIn("untick", member_copy.body)
         self.assertEqual(member_copy.reply_to, ["committee@example.org"])
         self.assertIn("/unsubscribe/", member_copy.extra_headers["List-Unsubscribe"])
-        self.client.post(reverse("panel:mailer"), {
-            "audience": "old_new", "subject": "What's On", "body": "Hello all", "action": "test",
-        })
-        self.assertIn("join the website", mail.outbox[-1].body)
-        self.assertNotIn("untick", mail.outbox[-1].body)
+        self.assertContains(page, "as a website member will get it")
 
     def test_a_test_send_needs_an_email_address_and_a_failed_send_is_recorded(self):
         self.admin.email = ""
         self.admin.save()
-        draft = {"audience": "address", "recipient": "list@lists.srcf.net", "subject": "What's On", "body": "Hello all"}
+        draft = {"subject": "What's On", "body": "Hello all"}
         page = self.client.post(reverse("panel:mailer"), {**draft, "action": "test"}, follow=True)
         self.assertContains(page, "no email address")
         self.assertEqual(len(mail.outbox), 0)
         self.assertFalse(MailLog.objects.exists())
         self.admin.email = "ada@cam.ac.uk"
         self.admin.save()
-        with mock.patch("panel.views.EmailMessage.send", side_effect=OSError("Connection refused")):
+        from django.core.mail.backends.locmem import EmailBackend
+
+        with mock.patch.object(EmailBackend, "send_messages", side_effect=OSError("Connection refused")):
             page = self.client.post(reverse("panel:mailer"), {**draft, "action": "send"}, follow=True)
-        self.assertContains(page, "Sending failed")
+        self.assertContains(page, "went to nobody")
         log = MailLog.objects.get()
         self.assertFalse(log.ok)
         self.assertIn("Connection refused", log.error)
@@ -1962,9 +1962,10 @@ class MailerAudienceTests(TestCase):
 
     def test_the_mailer_goes_to_every_member_who_wants_it_in_private_batches(self):
         page = self.client.get(reverse("panel:mailer"))
-        self.assertContains(page, "Website members (118)")  # 120 + the admin, less opted out, banned and no email
+        # 120 + the admin, less opted out, banned and no email
+        self.assertContains(page, "Everyone, each person once: 118 people.")
         response = self.client.post(reverse("panel:mailer"), {
-            "audience": "members", "subject": "What's On", "body": "Hello all", "action": "send",
+            "subject": "What's On", "body": "Hello all", "action": "send",
         }, follow=True)
         self.assertContains(response, "handed to the mail server for 118 members")
         self.assertEqual(len(mail.outbox), 3)  # 50 + 50 + 18
@@ -2035,7 +2036,9 @@ class MailerAudienceTests(TestCase):
         members, old = services.mailer_recipients("both")
         self.assertEqual(len(members), 119)
         self.assertEqual(old, ["old1@example.org", "old2@example.org", "old3@example.org"])
-        self.assertContains(self.client.get(reverse("panel:mailer")), "each person once (122)")
+        page = self.client.get(reverse("panel:mailer"))
+        self.assertContains(page, "Everyone, each person once: 122 people.")
+        self.assertContains(page, "119 website members and 3 more on the mailing list.")
         response = self.client.post(reverse("panel:mailer"), {
             "audience": "both", "subject": "What's On", "body": "Hello all", "action": "send",
         }, follow=True)
@@ -2094,7 +2097,7 @@ class MailerAudienceTests(TestCase):
         self.client.post(reverse("panel:mailer"), data)
         sent = len(mail.outbox)
         response = self.client.post(reverse("panel:mailer"), data)
-        self.assertContains(response, "This mailer went to that audience at")
+        self.assertContains(response, "This mailer went out at")
         self.assertContains(response, "Hello all")  # the draft is still there
         self.assertEqual(len(mail.outbox), sent)
         self.assertEqual(MailLog.objects.count(), 1)
@@ -2110,20 +2113,16 @@ class MailerAudienceTests(TestCase):
         response = self.client.post(reverse("panel:mailer"), data, follow=True)
         self.assertContains(response, "handed to the mail server for 118 members")
 
-    def test_overlapping_audiences_are_guarded_and_one_address_is_guarded_per_address(self):
-        from panel.models import OldSubscriber
-
-        OldSubscriber.objects.create(email="old1@example.org")
-        data = {"subject": "What's On", "body": "Hello all", "action": "send"}
-        self.client.post(reverse("panel:mailer"), {**data, "audience": "members"})
-        response = self.client.post(reverse("panel:mailer"), {**data, "audience": "both"})
-        self.assertContains(response, "would reach some of the same people again")
-        self.assertContains(response, "only those not yet on the website")
-        response = self.client.post(reverse("panel:mailer"), {**data, "audience": "old_new"}, follow=True)
-        self.assertContains(response, "handed to the mail server for 1 on the old list")
-        for to in ("proof@example.org", "list@example.org"):  # a check, then the real list
-            response = self.client.post(reverse("panel:mailer"), {**data, "audience": "address", "recipient": to}, follow=True)
-            self.assertContains(response, f"handed to the mail server for {to}")
+    def test_a_send_to_part_of_the_list_just_before_the_change_still_guards(self):
+        # A send made under the old choices ("Website members") a few minutes
+        # before an upgrade still stops the same mailer going again.
+        MailLog.objects.create(subject="What's On", body="Hello all", recipients="118 members",
+                               sent_by=self.admin, ok=True, audience="members")
+        response = self.client.post(reverse("panel:mailer"), {
+            "subject": "What's On", "body": "Hello all", "action": "send",
+        })
+        self.assertContains(response, "This mailer went out at")
+        self.assertEqual(len(mail.outbox), 0)
 
     def test_the_mail_servers_own_error_is_kept_beside_the_invalid_address_note(self):
         from django.core.mail.backends.locmem import EmailBackend
@@ -2146,9 +2145,10 @@ class MailerAudienceTests(TestCase):
         self.assertIn("451 try again later", log.error)
         self.assertIn("1 invalid address skipped", log.error)
 
-    def test_an_empty_audience_keeps_the_draft(self):
+    def test_nobody_to_send_to_keeps_the_draft(self):
+        User.objects.update(wants_mailer=False)
         response = self.client.post(reverse("panel:mailer"), {
-            "audience": "old", "subject": "Keep this subject", "body": "Keep this body", "action": "send",
+            "subject": "Keep this subject", "body": "Keep this body", "action": "send",
         })
         self.assertContains(response, "Nobody to send to")
         self.assertContains(response, "Keep this subject")
@@ -2165,26 +2165,7 @@ class MailerAudienceTests(TestCase):
         log = MailLog.objects.get()
         self.assertFalse(log.ok)
         self.assertIn("cut off", log.error)
-        self.assertEqual(log.audience, "members")
-
-    def test_the_address_box_does_not_matter_unless_one_address_is_chosen(self):
-        response = self.client.post(reverse("panel:mailer"), {
-            "audience": "members", "recipient": "not an address", "subject": "What's On",
-            "body": "Hello all", "action": "send",
-        }, follow=True)
-        self.assertContains(response, "handed to the mail server for 118 members")
-        response = self.client.post(reverse("panel:mailer"), {
-            "audience": "address", "recipient": "not an address", "subject": "Other",
-            "body": "Hello", "action": "send",
-        })
-        self.assertContains(response, "That isn")
-
-    def test_one_address_still_needs_an_address(self):
-        response = self.client.post(reverse("panel:mailer"), {
-            "audience": "address", "recipient": "", "subject": "s", "body": "b", "action": "send",
-        })
-        self.assertContains(response, "Give the address")
-        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(log.audience, "both")
 
 
 class OldListTests(TestCase):

@@ -1,0 +1,50 @@
+{# The fields of a flair, with a live preview. Needs: form, emoji (the quick picks). #}
+{{ form.non_field_errors }}
+<p class="flair-preview-row">
+  <span class="small muted">Preview</span>
+  <span class="flair flair-{{ form.colour.value|default:'gold' }}" data-flair-preview><span class="flair-emoji" aria-hidden="true" data-preview-emoji>{{ form.emoji.value|default:"✨" }}</span><span data-preview-name>{{ form.name.value|default:"Your flair" }}</span></span>
+</p>
+<div class="flair-fields">
+  <p class="flair-emoji-field">
+    {{ form.emoji.label_tag }} {{ form.emoji }}
+    {{ form.emoji.errors }}
+  </p>
+  <p class="flair-name-field">
+    {{ form.name.label_tag }} {{ form.name }}
+    {{ form.name.errors }}
+  </p>
+</div>
+<p class="flair-picks" aria-label="Quick picks">
+  {% for pick in emoji %}<button type="button" class="flair-pick" data-emoji="{{ pick }}" aria-label="Use {{ pick }}">{{ pick }}</button>{% endfor %}
+</p>
+<fieldset class="flair-colour-field">
+  <legend>{{ form.colour.label }}</legend>
+  {% for choice in form.colour %}
+    <label class="flair-swatch">{{ choice.tag }}<span class="flair flair-{{ choice.data.value }}">{{ choice.choice_label }}</span></label>
+  {% endfor %}
+</fieldset>
+<p>
+  {{ form.description.label_tag }} {{ form.description }}
+  <span class="helptext">Optional. Shown when someone points at the flair, and on the member's profile.</span>
+  {{ form.description.errors }}
+</p>
+<script>
+(function () {
+  var form = document.currentScript.closest("form");
+  if (!form) return;
+  var pill = form.querySelector("[data-flair-preview]");
+  var emojiBox = form.querySelector("[name=emoji]");
+  var nameBox = form.querySelector("[name=name]");
+  function show() {
+    form.querySelector("[data-preview-emoji]").textContent = emojiBox.value.trim() || "✨";
+    form.querySelector("[data-preview-name]").textContent = nameBox.value.trim() || "Your flair";
+    var colour = form.querySelector("[name=colour]:checked");
+    pill.className = "flair flair-" + (colour ? colour.value : "gold");
+  }
+  form.addEventListener("input", show);
+  form.addEventListener("change", show);
+  form.querySelectorAll("[data-emoji]").forEach(function (button) {
+    button.addEventListener("click", function () { emojiBox.value = button.dataset.emoji; show(); nameBox.focus(); });
+  });
+})();
+</script>

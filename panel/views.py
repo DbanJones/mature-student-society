@@ -376,10 +376,7 @@ def member_edit(request, pk):
                 else:
                     updated.username = new_username
             if form.errors:
-                return render(request, "panel/member_edit.html", {
-                    "nav_active": "panel", "panel_tab": "members",
-                    "member": member, "form": form,
-                })
+                return render(request, "panel/member_edit.html", _member_page(request, member, form))
             updated.save()
             if old_email and listsync.mailbox_key(old_email) != listsync.mailbox_key(updated.email):
                 listsync.queue_removal([], request.user, "a member's email address changed", addresses=[old_email])
@@ -403,13 +400,30 @@ def member_edit(request, pk):
             return redirect("panel:members")
     else:
         form = MemberEditForm(instance=member)
-    return render(request, "panel/member_edit.html", {
+    return render(request, "panel/member_edit.html", _member_page(request, member, form))
+
+
+def _member_page(request, member, form):
+    """Everything on a member's page in the panel: their details, how they
+    log in, their flairs and what they have done."""
+    from accounts.models import Flair
+
+    from .forms import PasswordHelpForm
+    from .login_views import login_facts
+
+    awards = list(member.flair_awards.select_related("flair", "given_by"))
+    held = {award.flair_id for award in awards}
+    return {
         "nav_active": "panel",
         "panel_tab": "members",
         "member": member,
         "form": form,
         "timeline": services.member_timeline(member),
-    })
+        "login": login_facts(member, request.user),
+        "password_form": PasswordHelpForm(initial={"email": member.email}, member=member),
+        "awards": awards,
+        "flairs_to_give": [flair for flair in Flair.objects.all() if flair.pk not in held],
+    }
 
 
 @super_admin_required
@@ -2072,9 +2086,12 @@ def _earlier_send(audience, subject, to=""):
 def _send_mailer(request, config, form):
     """Carry out "Send" or "Send a test to me". Returns a redirect once a
     real send has gone, or None to show the draft again (after a test, or
-    when the send was refused)."""
+    when the send was refused).
+
+    A send always goes to everyone: the website's members and the mailing
+    list, each person once ("both")."""
     is_test = request.POST.get("action") == "test"
-    audience = form.cleaned_data["audience"]
+    audience = "both"
     subject = form.cleaned_data["subject"][:200]
     body = form.cleaned_data["body"]
     if is_test:
@@ -2085,7 +2102,7 @@ def _send_mailer(request, config, form):
         subject = f"[Test] {subject}"[:200]
         ok, error = True, ""
         try:
-            services.send_test(request, config, subject, body, audience, to)
+            services.send_test(request, config, subject, body, "members", to)
         except Exception as exc:
             ok, error = False, str(exc)[:300]
         MailLog.objects.create(subject=subject, body=body, recipients=to[:200], sent_by=request.user,
@@ -2094,83 +2111,61 @@ def _send_mailer(request, config, form):
         if ok:
             messages.success(
                 request,
-                f"Test sent to {to}, as “{services.AUDIENCE_LABELS[audience]}” would get it. "
+                f"Test sent to {to}, as a website member will get it. "
                 "Check it arrived (and the spam folder) before sending for real.",
             )
         else:
             messages.error(request, f"Sending failed: {error}")
         return None
 
-    if audience != "address":
-        members, old = services.mailer_recipients(audience)
-        if not members and not old:
-            messages.error(request, "Nobody to send to: that audience has no addresses.")
-            return None
+    members, old = services.mailer_recipients(audience)
+    if not members and not old:
+        messages.error(request, "Nobody to send to: no member wants the mailer and nobody is left on the mailing list.")
+        return None
     # Claim a send before contacting SMTP. The singleton settings row serialises
-    # concurrent committee submissions, including overlapping audiences, without
-    # holding a database lock while the email server is contacted.
+    # concurrent committee submissions without holding a database lock while
+    # the email server is contacted.
     with transaction.atomic():
         SiteConfig.objects.select_for_update().get(pk=config.pk)
-        earlier = _earlier_send(audience, subject, form.cleaned_data.get("recipient", ""))
+        earlier = _earlier_send(audience, subject)
         if not earlier:
-            target = form.cleaned_data["recipient"] if audience == "address" else f"{len(members) + len(old)} addresses (sending)"
             log = MailLog.objects.create(
-                subject=subject, body=body, recipients=target[:200], sent_by=request.user,
-                ok=False, error=STARTED, audience=audience,
+                subject=subject, body=body, recipients=f"{len(members) + len(old)} addresses (sending)",
+                sent_by=request.user, ok=False, error=STARTED, audience=audience,
             )
     if earlier:
         when = f"{timezone.localtime(earlier.sent_at):%H:%M}"
-        label = (earlier.recipients if earlier.audience == "address"
-                 else services.AUDIENCE_LABELS.get(earlier.audience, earlier.audience))
         if earlier.error == STARTED:
-            said = f"A send of this mailer to “{label}” started at {when} and hasn't finished, or was cut off part-way."
-        elif earlier.audience == audience:
-            said = f"This mailer went to that audience at {when}."
+            said = f"A send of this mailer started at {when} and hasn't finished, or was cut off part-way."
         else:
-            said = f"This mailer went to “{label}” at {when}, and that would reach some of the same people again."
-        if earlier.audience == "members" and audience in ("old", "both"):
-            said += " To reach the old list without repeating anyone, choose “only those not yet on the website”."
-        messages.error(request, f"{said} To send it anyway, wait ten minutes; Recent sends shows how it went.")
+            said = f"This mailer went out at {when}."
+        messages.error(request, f"{said} To send it again anyway, wait ten minutes; Recent sends shows how it went.")
         return None
-    if audience == "address":
-        to = form.cleaned_data["recipient"]
-        ok, error = True, ""
-        try:
-            services.send_one(request, config, subject, body, to)
-        except Exception as exc:
-            ok, error = False, str(exc)[:300]
-        recipient = to
-    else:
-        sent, failed, error = services.send_mailer(request, config, subject, body, request.user.email, members, old)
-        ok = failed == 0
-        if failed:
-            error = f"{failed} address{'es' if failed != 1 else ''} not sent: {error}"[:300]
-        recipient = services.describe_sent(sent)
+    sent, failed, error = services.send_mailer(request, config, subject, body, request.user.email, members, old)
+    ok = failed == 0
+    if failed:
+        error = f"{failed} address{'es' if failed != 1 else ''} not sent: {error}"[:300]
+    recipient = services.describe_sent(sent)
     log.recipients, log.ok, log.error = recipient[:200], ok, error
     log.save(update_fields=["recipients", "ok", "error"])
     AuditLog.record(request.user, "send_mailer", target=recipient[:200],
                     detail=f"{'sent' if ok else 'FAILED'}: {subject}"[:300])
     if ok:
         messages.success(request, f"What's On handed to the mail server for {recipient}.")
-    elif audience == "address":
-        messages.error(request, f"Sending failed: {error}")
     else:
         messages.error(request, f"What's On went to {recipient}, but {error}")
     return redirect("panel:mailer")
 
 
 def _mailer_form(*args, **kwargs):
-    """A MailerForm whose audience labels carry today's counts, and whose
-    address field names the society's mailing list."""
-    form = MailerForm(*args, **kwargs)
-    counts = services.audience_counts()
-    form.fields["audience"].choices = [
-        (key, f"{label} ({counts[key]})" if key in counts else label) for key, label in services.AUDIENCES
-    ]
-    listed = SiteConfig.get().mailing_list_address
-    if listed:
-        form.fields["recipient"].help_text = f"Only for “One address”. The society's mailing list is {listed}."
-    return form
+    return MailerForm(*args, **kwargs)
+
+
+def _mailer_reach():
+    """Who a send reaches today: the website's members and the mailing list,
+    each person once."""
+    members, old = services.mailer_recipients("both")
+    return {"members": len(members), "old": len(old), "total": len(members) + len(old)}
 
 
 @portal_admin_required
@@ -2207,8 +2202,6 @@ def mailer(request):
                         request, "Draft rewritten by AI — review it before sending."
                     )
                     form = _mailer_form(initial={
-                        "audience": form.cleaned_data["audience"],
-                        "recipient": form.cleaned_data.get("recipient", ""),
                         "subject": form.cleaned_data["subject"],
                         "body": new_body,
                         "instructions": form.cleaned_data.get("instructions", ""),
@@ -2222,32 +2215,24 @@ def mailer(request):
             # nothing sent for real (a test, or a refusal): keep the draft on screen
             form = _mailer_form(initial={
                 key: form.cleaned_data.get(key, "")
-                for key in ("audience", "recipient", "subject", "body", "instructions", "ai_html")
+                for key in ("subject", "body", "instructions", "ai_html")
             })
     else:
         subject, body = services.build_whats_on_email(request)
-        form = _mailer_form(initial={
-            "audience": "both",
-            "recipient": config.mailing_list_address,
-            "subject": subject,
-            "body": body,
-        })
+        form = _mailer_form(initial={"subject": subject, "body": body})
 
     return render(request, "panel/mailer.html", {
         "nav_active": "panel",
         "panel_tab": "mailer",
         "form": form,
-        "download_audiences": [(key, label) for key, label in form.fields["audience"].choices
-                               if key in services.LIST_AUDIENCES]
-                              + [(services.STOPPED, f"{services.STOPPED_LABEL} ({len(services.stopped_rows())})")],
+        "reach": _mailer_reach(),
+        "stopped_count": len(services.stopped_rows()),
         "list_pages": {
             "members": mailinglist.list_url(config.mailing_list_address, "admin", "members/list"),
-            "held": mailinglist.list_url(config.mailing_list_address, "admindb"),
         },
         "email_live": "smtp" in settings.EMAIL_BACKEND,
         "email_from": settings.DEFAULT_FROM_EMAIL,
         "email_from_ok": settings.DEFAULT_FROM_EMAIL.rstrip("> ").lower().endswith("@srcf.net"),
-        "audience_count": services.mailer_audience().count(),
         "batch_size": services.MAILER_BATCH,
         "event_count": services.whats_on_events().count(),
         "recent_logs": MailLog.objects.select_related("sent_by")[:5],

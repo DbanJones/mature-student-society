@@ -31,6 +31,11 @@
 {% endif %}
 
 <div class="card">
+  <p class="mailer-to">
+    <span class="mailer-to-label">To</span>
+    <span><strong>Everyone, each person once: {{ reach.total }} {{ reach.total|pluralize:"person,people" }}.</strong>
+      <span class="small muted">{{ reach.members }} website member{{ reach.members|pluralize }} and {{ reach.old }} more on the mailing list. Members who opted out, banned members and anyone who unsubscribed are left out.</span></span>
+  </p>
   <p class="small muted">
     <strong>{{ event_count }}</strong> event{{ event_count|pluralize }} in the next 14 days
     {% if event_count %}are included in this draft{% else %}— the draft notes an empty diary{% endif %}.
@@ -45,7 +50,7 @@
       </button>
       <button type="submit" class="btn btn-ghost" formaction="{% url 'panel:mailer_preview' %}" formtarget="_blank" formnovalidate>Open preview in a new tab</button>
       <button type="submit" name="action" value="test" class="btn btn-ghost"{% if not user.email %} disabled title="Your account has no email address"{% endif %}>Send a test to me</button>
-      <button type="submit" name="action" value="send" class="btn btn-accent" data-confirm="Send the mailer now?">Send mailer</button>
+      <button type="submit" name="action" value="send" class="btn btn-accent" data-confirm="Send the mailer now to {{ reach.total }} {{ reach.total|pluralize:'person,people' }}?">Send to everyone</button>
     </div>
     <p class="small muted" style="margin:.5rem 0 0">
       “Draft with AI” rewrites the body above in the society’s tone using
@@ -53,37 +58,39 @@
       Events, dates and links are kept: a rewrite that adds or drops a link, or brings in a new email address, is thrown away.
       Check each button still goes to the right event before sending.
     </p>
-    {% if list_pages.held %}
-      <p class="small muted" style="margin:.5rem 0 0">A post to the society's mailing list waits for approval on its <a href="{{ list_pages.held }}" rel="noopener">waiting posts</a> page.</p>
-    {% endif %}
   </form>
 </div>
 
-<div class="card" id="download" style="margin-top:1.2rem">
-  <h2>Download the website's mailing addresses</h2>
+<details class="card mailer-download" id="download">
+  <summary><strong>Download the mailing addresses</strong> <span class="small muted">for a spreadsheet, or to keep the society's list up to date</span></summary>
   <p class="small muted">
-    Who the website mails, as a send to that audience would go: each inbox once, with members who opted out or
-    are banned, and anyone who unsubscribed, left out. The spreadsheet has names and says where each address
-    comes from; “Addresses only” has one address per line.
+    Everyone a send reaches, each inbox once, with members who opted out or are banned, and anyone who
+    unsubscribed, left out. The spreadsheet has names and says where each address comes from;
+    “Addresses only” has one address per line.
     {% if site_config.mailing_list_address %}This is the website's own list. {{ site_config.mailing_list_address }}
     keeps its own subscribers{% if list_pages.members %}, which are on its
     <a href="{{ list_pages.members }}" rel="noopener">membership list</a> (Mailman can't export them){% endif %}.{% endif %}
   </p>
-  <form method="post" action="{% url 'panel:mailer_download' %}" class="download-form">
-    {% csrf_token %}
-    <p>
-      <label for="download-audience">Who</label>
-      <select name="audience" id="download-audience">
-        {% for key, label in download_audiences %}
-          <option value="{{ key }}"{% if key == "both" %} selected{% endif %}>{{ label }}</option>
-        {% endfor %}
-      </select>
-    </p>
-    <div class="actions">
-      <button type="submit" name="format" value="csv" class="btn btn-small">Spreadsheet (CSV)</button>
-      <button type="submit" name="format" value="text" class="btn btn-small btn-ghost">Addresses only</button>
-    </div>
-  </form>
+  <div class="download-rows">
+    <form method="post" action="{% url 'panel:mailer_download' %}" class="download-form">
+      {% csrf_token %}
+      <input type="hidden" name="audience" value="both">
+      <p><strong>Everyone the mailer reaches</strong> <span class="small muted">({{ reach.total }})</span></p>
+      <div class="actions">
+        <button type="submit" name="format" value="csv" class="btn btn-small">Spreadsheet (CSV)</button>
+        <button type="submit" name="format" value="text" class="btn btn-small btn-ghost">Addresses only</button>
+      </div>
+    </form>
+    <form method="post" action="{% url 'panel:mailer_download' %}" class="download-form">
+      {% csrf_token %}
+      <input type="hidden" name="audience" value="stopped">
+      <p><strong>People who stopped the mailer</strong> <span class="small muted">({{ stopped_count }}), to take off a mailing list</span></p>
+      <div class="actions">
+        <button type="submit" name="format" value="csv" class="btn btn-small btn-ghost">Spreadsheet (CSV)</button>
+        <button type="submit" name="format" value="text" class="btn btn-small btn-ghost">Addresses only</button>
+      </div>
+    </form>
+  </div>
   {% if site_config.mailing_list_address %}
     <p class="small" style="margin:.8rem 0 0">
       To see which accounts are on {{ site_config.mailing_list_address }}, add the ones who aren't and take off the
@@ -94,7 +101,7 @@
     These are people's personal details: keep the file to committee business and delete it when you're done.
     Every download is recorded in the audit log.
   </p>
-</div>
+</details>
 
 <h2>Recent sends</h2>
 {% if recent_logs %}

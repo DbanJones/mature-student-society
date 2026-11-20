@@ -15,7 +15,7 @@ from panel.models import MailLog, OldSubscriber
 
 
 def send_request(user):
-    data = {"audience": "address", "recipient": "list@example.test", "subject": "Member news", "body": "Hello", "action": "send"}
+    data = {"subject": "Member news", "body": "Hello", "action": "send"}
     request = RequestFactory().post("/admin/mailer/", data)
     request.user = user
     request.session = {}
@@ -41,12 +41,13 @@ class MailAcceptanceTests(TestCase):
         self.assertIn("did not accept", error)
         self.assertEqual(backend.send_messages.call_count, 2)
 
-    def test_zero_return_is_rejected_for_test_and_single_recipient_sends(self):
+    def test_zero_return_is_rejected_for_a_test_and_recorded_for_a_send(self):
         with patch.object(services.MailerMessage, "send", return_value=0):
             with self.assertRaisesRegex(RuntimeError, "did not accept"):
                 services.send_test(self.request, self.config, "News", "Body", "members", self.admin.email)
-            with self.assertRaisesRegex(RuntimeError, "did not accept"):
-                services.send_one(self.request, self.config, "News", "Body", self.admin.email)
+        backend = Mock()
+        backend.send_messages.return_value = 0
+        with patch("panel.services.get_connection", return_value=backend):
             views._send_mailer(self.request, self.config, self.form)
         log = MailLog.objects.get()
         self.assertFalse(log.ok)
@@ -58,8 +59,9 @@ class MailAcceptanceTests(TestCase):
         def send(*args):
             self.assertEqual(len(connection.savepoint_ids), depth)
             self.assertEqual(MailLog.objects.get().error, views.STARTED)
+            return {"members": 1, "old": 0}, 0, ""
 
-        with patch("panel.services.send_one", side_effect=send) as smtp:
+        with patch("panel.services.send_mailer", side_effect=send) as smtp:
             views._send_mailer(self.request, self.config, self.form)
             again, form = send_request(self.admin)
             self.assertIsNone(views._send_mailer(again, self.config, form))
@@ -76,14 +78,13 @@ class MailAcceptanceTests(TestCase):
             self.assertNotIn(inactive.email, members + old)
         self.assertIn("legacy@example.test", services.mailer_recipients("old")[1])
 
-    def test_address_case_variation_does_not_bypass_duplicate_guard(self):
-        with patch("panel.services.send_one") as smtp:
+    def test_a_send_always_goes_to_everyone(self):
+        OldSubscriber.objects.create(email="legacy@example.test")
+        with patch("panel.services.send_mailer", return_value=({"members": 1, "old": 1}, 0, "")) as smtp:
             views._send_mailer(self.request, self.config, self.form)
-            again, form = send_request(self.admin)
-            form.cleaned_data["recipient"] = "list@EXAMPLE.TEST"
-            self.assertIsNone(views._send_mailer(again, self.config, form))
-        self.assertEqual(smtp.call_count, 1)
-        self.assertEqual(MailLog.objects.count(), 1)
+        members, old = smtp.call_args.args[5], smtp.call_args.args[6]
+        self.assertEqual((members, old), (["admin@example.test"], ["legacy@example.test"]))
+        self.assertEqual(MailLog.objects.get().audience, "both")
 
 
 @skipUnlessDBFeature("has_select_for_update")
@@ -97,6 +98,7 @@ class ConcurrentMailerClaimTests(TransactionTestCase):
             started.set()
             if not finish.wait(10):
                 raise RuntimeError("Test did not release simulated SMTP")
+            return {"members": 1, "old": 0}, 0, ""
 
         def submit():
             close_old_connections()
@@ -107,7 +109,7 @@ class ConcurrentMailerClaimTests(TransactionTestCase):
             finally:
                 close_old_connections()
 
-        with patch("panel.services.send_one", side_effect=smtp) as delivery, ThreadPoolExecutor(max_workers=2) as pool:
+        with patch("panel.services.send_mailer", side_effect=smtp) as delivery, ThreadPoolExecutor(max_workers=2) as pool:
             first = pool.submit(submit)
             try:
                 self.assertTrue(started.wait(10))

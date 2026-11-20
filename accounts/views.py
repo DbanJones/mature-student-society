@@ -26,7 +26,7 @@ from .forms import (
     WaitlistForm,
     WhatsAppRequestForm,
 )
-from . import invites
+from . import flairs, invites
 from .models import User, WaitlistRequest, WhatsAppAccessRequest
 
 
@@ -323,7 +323,7 @@ def member_directory(request):
         )
     return render(request, "members/directory.html", {
         "nav_active": "members",
-        "members": members_qs.order_by("first_name", "last_name"),
+        "members": flairs.shown(members_qs.order_by("first_name", "last_name")),
         "q": q,
     })
 
@@ -331,9 +331,9 @@ def member_directory(request):
 @login_required
 def member_profile(request, username):
     member = get_object_or_404(
-        _members_visible_to(request.user) | User.objects.filter(
+        flairs.shown(_members_visible_to(request.user) | User.objects.filter(
             pk=request.user.pk
-        ),
+        )),
         username=username,
     )
     from events.models import RSVP, Event
@@ -361,6 +361,8 @@ def member_profile(request, username):
         "tags_owned": member.tags_owned.all(),
         "is_self": member == request.user,
         "can_message": can_message(request.user, member),
+        "my_awards": member.flair_awards.select_related("flair") if member == request.user else [],
+        "flair_notes": [award for award in member.shown_flairs if award.note or award.flair.description],
     })
 
 
@@ -436,8 +438,9 @@ def waitlist_done(request):
 
 
 class SetPasswordView(auth_views.PasswordResetConfirmView):
-    """Approved associates land here from their invite email to choose a
-    password (uidb64 + token, single-use)."""
+    """Where a set-password link lands: approved associates choosing their
+    first password, and anyone the committee sent a new one (uidb64 +
+    token, single-use)."""
 
     template_name = "accounts/set_password.html"
     success_url = reverse_lazy("accounts:login")
@@ -445,9 +448,25 @@ class SetPasswordView(auth_views.PasswordResetConfirmView):
     def form_valid(self, form):
         messages.success(
             self.request,
-            "Password set — you can now log in with your email address.",
+            f"Password set. Log in below with your email address, {form.user.email}, and your new password.",
         )
         return super().form_valid(form)
+
+
+@login_required
+@require_http_methods(["POST"])
+def flair_visibility(request, pk):
+    """Show or hide one of your own flairs on your profile."""
+    from .models import MemberFlair
+
+    award = get_object_or_404(MemberFlair.objects.select_related("flair"), pk=pk, member=request.user)
+    award.hidden = request.POST.get("show") != "1"
+    award.save(update_fields=["hidden"])
+    messages.success(
+        request,
+        f"{award.flair} is {'hidden from' if award.hidden else 'back on'} your profile.",
+    )
+    return redirect(reverse("members:profile", args=[request.user.username]) + "#my-flairs")
 
 
 # --- One-time WhatsApp invite ---------------------------------------------------
