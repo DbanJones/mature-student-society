@@ -16,11 +16,13 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods
 
 from core.models import SiteConfig, TermsVersion
+from core.net import allow
 from core.net import client_ip as core_client_ip
 
 from .forms import (
     CRSID_RE,
     AssociateLoginForm,
+    ForgotPasswordForm,
     InviteForm,
     ProfileForm,
     WaitlistForm,
@@ -435,6 +437,55 @@ def invite_accept(request, token):
 def waitlist_done(request):
     """Thanks page after a waitlist submission."""
     return render(request, "accounts/waitlist_done.html")
+
+
+FORGOT_TRIES_PER_HOUR = 10  # "Forgotten your password?" from one place, in an hour
+
+
+def forgot_password(request):
+    """"Forgotten your password?": email the address a link to choose a new one.
+
+    Anyone can type any address, so the next page reads the same whether or
+    not it has an account; what happens is told by email to the address
+    itself (accounts.services.request_password_reset), which also limits
+    how many emails one address gets.
+    """
+    import logging
+
+    from panel.models import AuditLog
+
+    from .services import request_password_reset
+
+    if request.user.is_authenticated:
+        messages.info(request, "You're logged in: change your password from your profile.")
+        return redirect("accounts:profile")
+    form = ForgotPasswordForm(request.POST or None)
+    if request.method == "POST":
+        if not allow(f"forgot-password:{client_ip(request)}", FORGOT_TRIES_PER_HOUR, 3600):
+            form.add_error(None, "Too many tries from here. Wait an hour, or email the committee.")
+            return render(request, "accounts/forgot_password.html", {"form": form}, status=429)
+        if form.is_valid():
+            address = form.cleaned_data["email"]
+            try:
+                request_password_reset(address, request)
+            except Exception:
+                # Said nowhere on screen, or the page would tell strangers which
+                # addresses have accounts; the audit log and Site health see it.
+                logging.getLogger(__name__).exception("Could not send a password reset email")
+                AuditLog.record(None, "password_reset_failed", target=address.lower(),
+                                detail="the email could not be sent")
+            request.session["forgot_password_email"] = address
+            return redirect("accounts:forgot_password_sent")
+    return render(request, "accounts/forgot_password.html", {"form": form})
+
+
+def forgot_password_sent(request):
+    from .services import link_lifetime
+
+    return render(request, "accounts/forgot_password_sent.html", {
+        "email": request.session.pop("forgot_password_email", ""),
+        "lifetime": link_lifetime(),
+    })
 
 
 class SetPasswordView(auth_views.PasswordResetConfirmView):

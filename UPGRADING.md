@@ -705,6 +705,15 @@ is no new cron line, `.env` setting or package.
   before using it; their old password keeps working until then. Only a
   super admin can do this for a super admin's account. Every link is in
   the audit log.
+- **"Forgotten your password?" on the login page.** A member types their
+  email address and is emailed a link to choose a new password (it works
+  once, for 3 days). A Raven account has no password to reset, so its
+  owner is told to log in with Raven, and to ask the committee if Raven
+  doesn't work for them any more. The page reads the same whether or not
+  the address has an account, so nobody can use it to find out who is a
+  member. One address gets at most 3 of these emails an hour, the site
+  sends at most 40 an hour in all, and one visitor can try 10 times an
+  hour. Each email is in the audit log, by "Someone on the login page".
 - **Raven members can now log in with a password too**, once the
   committee sends them a link: they use the "Email and password" box on
   the login page. This is the way back in for someone who has left the
@@ -726,7 +735,8 @@ is no new cron line, `.env` setting or package.
   people who stopped it), folded away until you need it.
 
 After the restart: open a member's page in the panel and check the "Help
-them log in" card is there, and that People has a Flairs tab.
+them log in" card is there, that People has a Flairs tab, and that the
+login page has "Forgotten your password?" under the email login.
 
 ## If something goes wrong
 

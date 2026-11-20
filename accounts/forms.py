@@ -55,6 +55,15 @@ class AssociateLoginForm(AuthenticationForm):
         )
 
 
+class ForgotPasswordForm(forms.Form):
+    """"Forgotten your password?": the address to email a link to."""
+
+    email = forms.EmailField(
+        label="Your email address", max_length=254,
+        widget=forms.EmailInput(attrs={"autocomplete": "email", "autofocus": True}),
+    )
+
+
 class ProfileForm(forms.ModelForm):
     """Profile completion / editing: the details members need to recognise
     each other. All fields except the photo are required (profile_complete

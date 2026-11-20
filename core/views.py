@@ -34,7 +34,7 @@ from core.models import (
     SitePageRevision,
     TermsVersion,
 )
-from core.net import absolute_url, client_ip
+from core.net import absolute_url, allow, client_ip
 from core.pictures import enable_uploads
 from core.richtext import richtext_problem
 from events.models import RSVP, Event
@@ -173,15 +173,7 @@ def _any_email(emails):
     return query
 
 
-def _allow(key, limit, seconds):
-    """A simple counter in the cache: True while ``key`` has been used fewer
-    than ``limit`` times in the last ``seconds``."""
-    cache.add(key, 0, seconds)
-    try:
-        return cache.incr(key) <= limit
-    except ValueError:  # the window ended between the two calls
-        cache.set(key, 1, seconds)
-        return True
+_allow = allow  # the counter lives in core/net.py, shared with the accounts app
 
 
 PICTURE_UPLOADS_PER_HOUR = 20

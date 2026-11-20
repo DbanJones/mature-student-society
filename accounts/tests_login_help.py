@@ -56,8 +56,8 @@ class EmailLoginTests(TestCase):
     def test_the_login_page_says_how_to_get_a_link(self):
         page = self.client.get(reverse("accounts:login"))
         self.assertContains(page, "<h2>Email and password</h2>", html=True)
-        self.assertContains(page, "can't use Raven any more?")
-        self.assertContains(page, "send you a link to set a new one")
+        self.assertContains(page, "Can't use Raven any more?")
+        self.assertContains(page, "set you up with a password")
 
 
 class LoginHelpTests(TestCase):

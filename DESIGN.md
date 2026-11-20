@@ -346,6 +346,13 @@ so sessions it started stay valid. Admins help a locked-out member from
 their page in the panel (`panel/login_views.py`): a set-password link
 (Django's reset token, `PASSWORD_RESET_TIMEOUT`) emailed or shown to copy,
 built from SITE_URL. Super admins' accounts are left to super admins.
+Members ask for a link themselves at `accounts:forgot_password`
+(`accounts.services.request_password_reset`): associates and anyone with a
+password get a link, a Raven-only account is told to use Raven, and an
+address two accounts share is told to write to the committee. The page
+says the same for every address; limits are 10 tries per visitor per hour
+(`core.net.allow`, in the cache), and 3 emails per address and 40 in all
+per hour, counted from the audit log so every worker sees them.
 
 Flairs are `accounts.Flair` (emoji, name, one of seven colours) and
 `accounts.MemberFlair` (who has it, who gave it, a note, and whether the

@@ -39,14 +39,17 @@
         {{ form.password }}
         {{ form.password.errors }}
       </p>
-      <button type="submit" class="btn">Log in</button>
+      <p class="login-submit">
+        <button type="submit" class="btn">Log in</button>
+        <a class="small" href="{% url 'accounts:forgot_password' %}">Forgotten your password?</a>
+      </p>
     </form>
     <hr class="divider">
     <p class="small muted">No CRSid and no account yet?
        <a href="{% url 'accounts:waitlist' %}">Join the associate waitlist</a>.<br>
-       Forgotten your password, or can't use Raven any more? Email
+       Can't use Raven any more? Email
        <a href="mailto:{{ site_config.contact_email }}">{{ site_config.contact_email }}</a>
-       and the committee will send you a link to set a new one.</p>
+       and the committee will set you up with a password.</p>
   </div>
 </div>
 
