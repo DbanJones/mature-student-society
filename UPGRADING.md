@@ -310,7 +310,9 @@ Do these once, in order, between steps 2 and 3.
   the site's address to the list's accepted senders. The site
   won't send the same mailer to the list and to a website audience within
   ten minutes, but a held post can be approved much later, so send each
-  What's On to the list or to the website's audiences, not both.
+  What's On to the list or to the website's audiences, not both. The mailer
+  is a designed (HTML) email: see "November update" below for the one
+  setting the list needs.
 - **gunicorn 23.** Step 2's `pip install` brings it in. With
   `header_map = "drop"` in `gunicorn.conf.py` it ignores look-alike
   headers such as `X_MSS_Remote_User`, which older gunicorn read as the Raven
@@ -389,12 +391,13 @@ Do these once, in order, between steps 2 and 3.
 - **"Draft with AI" takes instructions.** A box on the Mailer tab shapes
   the tone, length and order of an issue; the society's tone of voice and
   the rules about dates and links still apply.
-- **Every page is editable from Admin → Content → Pages.** The tab is now
-  a tree of the site's menus; fixed pages list their text blocks (the
-  home page welcome, About, Community policies, the Winter Ball copy, the
-  Guide and group introductions and so on), and custom pages can be moved
-  between menus and re-ordered. The About introduction that used to live
-  in the Django admin is carried across by a migration.
+- **Every page is editable from Admin → Content → Pages.** The tab is a
+  tree of the site's menus. Each fixed page (Home, About, Community
+  policies, the Winter Ball, the Guide front page and so on) has an "Edit
+  this page" button that opens all of its wording on one screen, with one
+  Save; the November update below describes that screen. Custom pages can
+  be moved between menus and re-ordered. The About introduction that used
+  to live in the Django admin is carried across by a migration.
 - **Surveys** are new, under Members portal → Surveys and Admin → People →
   Surveys. A society admin creates a survey and names the members who run
   it; they write the questions, open it, see the results and send
@@ -438,6 +441,360 @@ button.
   than a week ago (the events stay), and pictures no event uses any more.
   It shows what would go first, and nothing happens until an admin presses
   the button. Members' photos and the pages' pictures are never touched.
+
+## November update: calendar tag filter, the mailer as a designed email, Winter Ball links, lunch swaps, the page editor
+
+### On the server
+
+Follow "Step by step" above, as for any release: take the backup, put the
+new code in place, run step 2, then **restart**. A pull alone is not
+enough this time, because the restart applies three migrations and copies
+the changed stylesheets and scripts into place.
+
+| Migration file | What it does |
+|---|---|
+| `core/migrations/0017_siteconfig_ball_event.py` | Adds one column to the site's settings: which event the Winter Ball page shows. |
+| `core/migrations/0018_about_lede_block.py` | Changes no tables. Copies a customised tagline into the About page's new "Line under the title" section, so the About page reads as before. |
+| `events/migrations/0008_lunch_swap_tag.py` | Changes no tables. Adds the "Lunch Swap" tag (or adopts a tag already called that). |
+
+There is no new cron line, no new `.env` setting and no new package. The
+emails to a lunch's host go out through the existing
+`process_notifications` job. Pictures added from an editor go under
+`media/public/pictures/`, like those from the Pictures tab, so the existing
+backup of `media/` covers them.
+
+### Three things to check afterwards
+
+1. **The Winter Ball page shows the right event.** Open the Winter Ball
+   page and check that it shows this year's date and venue. Left to itself
+   the page picks the next event that is ticked "Super event" and has
+   "Winter Ball" in its title. If the page says the date is to be
+   announced, the event isn't ticked or is called something else: either a
+   super admin ticks "Super event" on the event's edit form, or any admin
+   picks the event by hand at Admin → Content → Pages → Winter Ball →
+   Choose the event. If the event is ticked "Hide from the public
+   calendar", visitors who aren't logged in are asked to log in to see the
+   date and venue.
+2. **Mailman lets the designed email through** (once, before the mailer is
+   next posted to `mss-members`; copies the website sends to members
+   itself aren't affected). Open
+   <https://lists.srcf.net/mailman/admin/mss-members/contentfilter> and
+   either set "Should Mailman filter the content of list traffic" to No, or,
+   if it is Yes: make sure `multipart/alternative`, `text/plain` and
+   `text/html` are all in the list of types to pass, and set both "collapse
+   multipart/alternative to its first part content" and "convert text/html
+   parts to plain text" to No. Then post a test and look at it in Outlook.
+   If this is wrong nothing breaks, but list readers get the plain-text
+   copy, and Outlook garbles its links as it did before. The list's own
+   footer may arrive as a small attachment under the email instead of as
+   text. That is Mailman's doing and harmless. Leave the footer in place:
+   it tells list readers how to leave (step 5 of "Setting up
+   `mss-members`" above).
+3. **The Lunch Swap tag has an owner.** The new tag starts with none, and
+   a tag's edit form won't save without one. In Admin → Super admin →
+   Tags, edit Lunch Swap and pick whoever should look after it.
+
+### What changed
+
+- **The calendar's tag filter folds away.** One "Filter by tag" button opens
+  the list; chosen tags show beside it with a cross to remove each, and
+  "Clear tags".
+- **The What's On mailer is a designed email.** It now goes out as a
+  designed email with a plain-text copy inside it. Links show as words and
+  buttons, so Outlook can no longer turn them into long "safelinks"
+  addresses. The Mailer tab's writing box has a toolbar and shows the
+  email as it will arrive; "Open preview in a new tab" shows it full size.
+  "Draft with AI" refuses a rewrite that changes any link, or that puts in
+  an email address the draft did not have.
+- **Other emails** (notifications, welcome and reminder emails, formal
+  alerts, unsubscribe confirmations) get the same look and the same
+  readable links. Their words are unchanged, and if the designed part
+  can't be built the email still goes as plain text. A notification's
+  button needs the site's address, `DJANGO_SITE_URL` in `.env` (set in the
+  October release, see "One-time setup" above): without it the email goes
+  out with no link at all rather than a half address nobody can press.
+- **The Winter Ball event links through to the Winter Ball page.**
+  Wherever the event is listed (home page, calendar, dashboard, search,
+  group pages, the What's On mailer, the poster's QR code), the link
+  opens the Winter Ball page, where a member books in one press. The
+  event's own page stays for managing it and for the map. The page shows
+  the event's end time when it has one, and "till late" when it has none.
+  For an event hidden from the public calendar, the two lines a visitor
+  sees in place of the date and venue can be reworded in the page editor.
+- **Lunch swaps.** A member can invite a few others to lunch at their
+  college from Add an event, the Lunch Swap group page or the Menu page.
+  Lunches are ordinary events with the new "Lunch Swap" tag, always
+  members only; the host is told each time a guest takes or gives back a
+  place, and the What's On draft lists them in one short section. A lunch
+  can be posted up to a year ahead. Its map looks for the college; the
+  meeting point is shown in words.
+- **Repeating an event keeps its time on the clock.** "Duplicate" and
+  "Repeat weekly" used to move an event by an hour when the copies crossed
+  the March or October clock change. A 12:30 event now stays at 12:30.
+- **The page editor: every section of every fixed page, on one screen.**
+  Admin → Content → Pages now has one "Edit this page" button for each
+  fixed page, and the same button shows to admins on the page itself. It
+  opens every part of that page in the order it appears: headings, lines
+  and longer text can be changed and saved with one Save. Lists that fill
+  themselves (events, the committee, testimonials) are shown too, with a
+  note on where they come from or a button to the screen that edits them.
+  "Back to the default wording" puts the original text back in the box;
+  nothing changes on the site until Save. Emptying an optional section
+  hides it, box and all; a page's title and the home page's headline can't
+  be left empty. In a "one per line" list, each line needs a | between its
+  two parts, or the Save is refused with the line's number. If two admins change
+  the same section at once, the second is shown the other's wording
+  instead of overwriting it. Supper Club, Formal Exchange, Log in and the
+  waitlist page have joined the list.
+- **Pictures can be added while editing.** The formatted-text boxes (fixed
+  pages, custom pages, guide articles, group pages) have an "Add a picture"
+  button: choose the picture, describe it, and it is uploaded, shrunk and
+  put into the text. Admins, people named as a page's editor and group
+  owners can add pictures; ordinary members can't, because these pictures
+  are visible to everyone on the internet. Admin → Content → Pictures now
+  says where each picture is used, and a picture a page still shows can't
+  be deleted until it is taken off that page. The mailer has no picture
+  button: emails carry no pictures.
+- **Pictures are checked more strictly.** Only JPEG, PNG, WebP and GIF
+  files are accepted, and nothing over 50 megapixels. This applies to
+  profile and event photos as well as pictures for the pages.
+
+## Mid-November update: invitations, a more visual dashboard
+
+Pull and restart as usual. Two migrations run by themselves on restart:
+`accounts/migrations/0009_invitations.py` (a new table for invitations and
+one new column on waitlist requests) and
+`accounts/migrations/0010_personal_invite_links.py` (one new column on
+members and one on invitations). There is no new cron line, `.env`
+setting or package.
+
+- **Invite a member.** Every member has an invitation link and QR code of
+  their own, on their dashboard and full size at Members portal -> Invite
+  a member. They show the QR code to someone in person, or send the link
+  by WhatsApp or any other app; nobody's address is needed and the same
+  link works for any number of people. They can also type an email
+  address and the site sends that person one email with a link. When the person joins, by Raven or through an
+  approved waitlist request, the inviting member is credited. Admin ->
+  People -> Invitations shows who has brought in the most new members, and
+  the Waitlist tab shows "Invited by ..." on a request that came through a
+  link. A member can send ten invitations a day, never twice to the same
+  address, and never to someone who is already a member.
+  Invitation links are built from `DJANGO_SITE_URL` when it is set; check
+  it is set on the server so the link always carries the right address.
+- **The dashboard is more visual**: a green welcome banner with the
+  member's numbers, shortcut tiles, a picture-led "next up" card and
+  picture cards for super events. Only `templates/dashboard/home.html` and
+  `static/css/core.css` changed; `sync_static` copies the stylesheet.
+- **Event descriptions take basic HTML** as well as Markdown, with the
+  same toolbar and preview as the page editors. Anything unsafe (scripts,
+  styles, frames) is stripped, as it is on guide and group pages.
+- **The What's On mailer page is shorter.** The introduction and the long
+  explanation are gone, the tone of voice is folded away, and a new draft
+  is addressed to "Both: website members and the old list". The two
+  warnings (mail not being delivered, a From address that is not srcf.net)
+  still appear when they apply.
+
+- **The mailer can send your own design.** Paste a complete HTML email
+  (starting `<!DOCTYPE html>` or `<html>`) into the mailer's body and it
+  goes out exactly as written, with the unsubscribe footer added at the
+  end and a plain-text copy made from its words. The preview shows it.
+  Anything else typed in the body is still Markdown, in the society's
+  standard layout.
+- **"Draft with AI" can write HTML.** With "Have the AI design it as an
+  HTML email" ticked it turns the draft into a complete designed email,
+  and an email that is already HTML is revised as HTML. As before, an
+  answer that changes a link is thrown away; so is one that adds a
+  picture or is cut short. Writing a whole HTML email takes the AI engine
+  up to 100 seconds, so `gunicorn.conf.py` now gives a worker 120 seconds
+  (it was gunicorn's default of 30). If the page gives up after about a
+  minute with a gateway error, Apache's own proxy time limit is shorter
+  than that: ask the AI for a shorter email, or raise `ProxyTimeout` for
+  the site if the SRCF allows it.
+
+## Late-November update: Bridgemas Formal, link names you can change, committee meetings
+
+Follow "Step by step" above: backup, new code, step 2, **restart**. The
+restart applies three migrations. There is no new cron line, `.env` setting
+or package.
+
+| Migration file | What it does |
+|---|---|
+| `core/migrations/0019_nav_labels_bridgemas_formal.py` | Adds one column to the site's settings: the admins' own names for the menu links. Also changes "Winter Ball" to "Bridgemas Formal" in any wording already edited on that page (Admin -> Content -> Pages). |
+| `events/migrations/0009_bridgemas_formal_slug_example.py` | Changes no tables: only the example in a field's help text. |
+| `minutes/migrations/0001_initial.py` | Five new tables for committee meetings: meetings, agenda items, actions, the history of changes, and the standing agenda. |
+
+- **The Winter Ball is now the Bridgemas Formal** in the menus, the
+  footer, the page itself, the admin screens and the emails. The page
+  lives at `/bridgemas-formal/`; the old `/winter-ball/` address forwards
+  to it, so links in emails already sent and on printed posters keep
+  working.
+- **Two things are not renamed for you**, because they are the
+  committee's own words: the title of the event on the calendar, and
+  anything written in an event description, a banner or a managed page.
+  Edit the event's title by hand. "Find it for me" finds the event
+  whether its title says "Bridgemas Formal" or "Winter Ball".
+- **Admins can rename any built-in menu link** at Admin -> Content ->
+  Navigation -> Link names. Empty a box to go back to the built-in name.
+  A link keeps its address and its emoji whatever it is called. If the
+  Bridgemas Formal link is renamed again, the page's title, the admin
+  screens and "Find it for me" follow the new name; the words used for a
+  bare link to the page in an email ("the Bridgemas Formal page") are
+  fixed in `core/emailbody.py`.
+
+- **Committee meetings** have a section of their own: Admin -> Committee.
+  Building and writing them is for society admins only. It sends no
+  email; publishing gives each member one bell notification.
+  - *Meetings*: "New meeting" takes a title, a time and a place and
+    starts the agenda from the standing agenda (editable on the same
+    page), with any item the last meeting marked "Bring back to the next
+    meeting". Add business by typing one item per line, e.g.
+    `Budget for the formal | Jess | 15`.
+  - *The meeting page* is the agenda and the minutes in one: each item
+    opens to its background notes, minutes, decision and actions, and
+    saves as it is typed. The strip at the top shows the stage (Agenda,
+    Minutes, Approved, Published) and the one button for the next step.
+    "Print view" gives a clean agenda or set of minutes to print or save
+    as a PDF, as the committee's copy or the members' copy.
+  - *Tagging*: in the action box, type `@` and the first letters of a
+    name, pick the person, and say what they will do:
+    `@Jess Jones to book the room`. Two tags make two actions.
+  - *Confidential items*: tick "Confidential" on an item and it, and the
+    actions under it, stay with the committee. They are never in what
+    members read, on screen or in the members' print copy. The person an
+    action belongs to still sees it on their own dashboard.
+  - *Publishing*: once minutes are approved, "Publish to members" lets
+    every logged-in member read them at Members portal -> Committee
+    minutes. Members see the minutes, decisions and actions, not the
+    background notes. "Unpublish" or "Reopen" takes them back.
+  - *History*: every meeting has a History page showing who changed what
+    and when, with the words before and after. One person's run of typing
+    in one box is one entry.
+  - *Search* looks through every agenda item, minute, decision and
+    action, by word, person, kind of meeting and academic year.
+  - *Actions* lists who agreed to do what. Open actions from earlier
+    meetings show at the top of the next meeting as matters arising, and
+    each member sees their own under "Needs your attention" on their
+    dashboard, where they can tick them off.
+
+After the restart, open the site logged out and check the About menu says
+"Bridgemas Formal", and that `/winter-ball/` lands on the page.
+
+## End-of-November update: password help, flairs, a simpler mailer
+
+Follow "Step by step" above: backup, new code, step 2, **restart**. The
+restart applies two migrations and copies the changed stylesheets. There
+is no new cron line, `.env` setting or package.
+
+| Migration file | What it does |
+|---|---|
+| `accounts/migrations/0011_flairs.py` | Two new tables: the flairs, and which member has which. |
+| `core/migrations/0020_mailing_list_help_text.py` | Changes no tables: only the help text of a setting. |
+
+- **Help someone who can't log in.** Admin -> People -> Members, then
+  "Log-in help" on their row (or "Edit", then the "Help them log in"
+  card). It says how they log in, whether they have a password and when
+  they last logged in. Any admin can then:
+  - **Email them the link**: they get a link to choose a new password,
+    then log in with their email address and that password.
+  - **Show me the link to send**: the same link on screen, with a ready
+    message to paste into a reply or WhatsApp, for when email isn't
+    getting through.
+  If they wrote from a different address, put that address in the box
+  first: it becomes their email on the site (and an associate's login).
+  The link works once, for 3 days, and stops working if they log in
+  before using it; their old password keeps working until then. Only a
+  super admin can do this for a super admin's account. Every link is in
+  the audit log.
+- **"Forgotten your password?" on the login page.** A member types their
+  email address and is emailed a link to choose a new password (it works
+  once, for 3 days). A Raven account has no password to reset, so its
+  owner is told to log in with Raven, and to ask the committee if Raven
+  doesn't work for them any more. The page reads the same whether or not
+  the address has an account, so nobody can use it to find out who is a
+  member. One address gets at most 3 of these emails an hour, the site
+  sends at most 40 an hour in all, and one visitor can try 10 times an
+  hour. Each email is in the audit log, by "Someone on the login page".
+- **Raven members can now log in with a password too**, once the
+  committee sends them a link: they use the "Email and password" box on
+  the login page. This is the way back in for someone who has left the
+  University. The email address can be typed in any case (before this,
+  "Ann@Example.org" didn't match ann@example.org). Nobody is logged out
+  by the upgrade.
+- **Flairs.** Admin -> People -> Flairs: make a flair (an emoji, a name,
+  a colour and what it's for), then give it to members, from that page
+  or from a member's page. They get a notification, and it shows on
+  their profile, by their name in the members directory and on their
+  dashboard. A member can hide one from their profile; only admins give
+  or take them.
+- **The mailer always goes to everyone**: the website's members and the
+  old mailing list, each person once (what "Both" did before). The choice
+  of who it goes to is gone, and so is "One address": to check a mailer,
+  use "Send a test to me". The mailer never posts to mss-members@srcf.net,
+  so don't send the What's On to the list as well. The download under
+  the mailer is now two plain choices (everyone it reaches, and the
+  people who stopped it), folded away until you need it.
+
+After the restart: open a member's page in the panel and check the "Help
+them log in" card is there, that People has a Flairs tab, and that the
+login page has "Forgotten your password?" under the email login.
+
+## December update: tables in the minutes, importing events from a spreadsheet
+
+Follow "Step by step" above: backup, new code, step 2, **restart**. The
+restart applies two migrations and copies the new scripts and styles.
+There is no new cron line, `.env` setting or package.
+
+| Migration file | What it does |
+|---|---|
+| `minutes/migrations/0002_text_as_html.py` | Changes no tables. Turns any agenda or minutes text already written into HTML, looking as it did. |
+| `events/migrations/0010_event_imports.py` | Two new tables: uploaded spreadsheets, and the draft events from them. |
+
+- **Agendas and minutes are formatted text.** Each box on a meeting page
+  (background notes, minutes, decision) has a toolbar: bold, italic,
+  underline, a heading, lists, a link, and **Table**. Inside a table,
+  buttons add and delete rows and columns; Tab moves to the next cell
+  and adds a row at the end. A table copied from Excel, Word or Google
+  Sheets pastes as a table, with the styling left behind. "HTML" on the
+  right of the toolbar edits the HTML itself. Whatever is pasted or
+  typed, scripts, styles, pictures and frames are removed when it is
+  saved. Tables show in the print view and in the minutes members read;
+  search and the history read the words, not the HTML.
+- **Import events from a spreadsheet:** Admin -> Events -> Import (admins
+  only). Plan the term in Excel or Google Sheets, one row per event
+  ("Download the template" gives the layout), and upload it as .xlsx or
+  .csv. Each row becomes a draft: nothing is on the calendar until it is
+  added.
+  - The review page marks each row **Ready**, **Needs attention** (and
+    says why: a tag the site doesn't have, a date it couldn't read, no
+    start time, a start in the past, the same row twice in the sheet or
+    in an earlier upload still waiting) or **Possible duplicate**.
+  - **Possible duplicates** are rows that look like an event already on
+    the calendar: the same day, and the same or a similar title ("Pub
+    night" and "Pub Night at The Eagle"). "Review the duplicates" shows
+    each row beside that event, field by field, with the differences
+    highlighted, and three choices: **overwrite the calendar's event**
+    with what the sheet fills in (anything the sheet leaves empty stays;
+    people going stay on the list and are told if the time changes),
+    **keep the calendar's event** (the row is dropped; Undo brings it
+    back), or **they're different: add this as a new event**. "Overwrite
+    them all" and "Keep the calendar's versions" do every row at once,
+    so a corrected copy of a term card already on the calendar can be
+    uploaded again and applied in one go. "Add all ready" never adds a
+    possible duplicate.
+  - Fix a row with **Fix** (or **Edit**). Tick rows to add them, set
+    their tag at once, or delete them; **Add all ready to the calendar**
+    does the lot.
+  - Dates are read day first (3/4/2027 is 3 April); "Sat 12 Dec" and
+    Excel's own dates work. Times can be 19:30, 7.30pm or a range such
+    as 7-9pm; with no end time an event lasts two hours. A bare 7:30 is
+    read as the evening, and the row says so.
+  - Imported events are created by whoever adds them, who is also the
+    host unless the sheet names a member. Upload options set a tag for
+    rows without one and whether events are official or members only.
+
+After the restart: open a meeting, check the minutes box has the
+toolbar, and insert a table; then open Events -> Import and download the
+template.
 
 ## If something goes wrong
 

@@ -10,20 +10,25 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_http_methods
 
 from core.models import SiteConfig, TermsVersion
+from core.net import allow
 from core.net import client_ip as core_client_ip
 
 from .forms import (
     CRSID_RE,
     AssociateLoginForm,
+    ForgotPasswordForm,
+    InviteForm,
     ProfileForm,
     WaitlistForm,
     WhatsAppRequestForm,
 )
+from . import flairs, invites
 from .models import User, WaitlistRequest, WhatsAppAccessRequest
 
 
@@ -106,6 +111,8 @@ def dev_login(request):
                 "email": f"{crsid}@cam.ac.uk",
             },
         )
+        if created:
+            invites.credit(user, invites.from_session(request, user.email))
         if not created and not user.crsid:
             user.crsid = user.username
             user.account_type = User.AccountType.RAVEN
@@ -318,7 +325,7 @@ def member_directory(request):
         )
     return render(request, "members/directory.html", {
         "nav_active": "members",
-        "members": members_qs.order_by("first_name", "last_name"),
+        "members": flairs.shown(members_qs.order_by("first_name", "last_name")),
         "q": q,
     })
 
@@ -326,9 +333,9 @@ def member_directory(request):
 @login_required
 def member_profile(request, username):
     member = get_object_or_404(
-        _members_visible_to(request.user) | User.objects.filter(
+        flairs.shown(_members_visible_to(request.user) | User.objects.filter(
             pk=request.user.pk
-        ),
+        )),
         username=username,
     )
     from events.models import RSVP, Event
@@ -356,6 +363,8 @@ def member_profile(request, username):
         "tags_owned": member.tags_owned.all(),
         "is_self": member == request.user,
         "can_message": can_message(request.user, member),
+        "my_awards": member.flair_awards.select_related("flair") if member == request.user else [],
+        "flair_notes": [award for award in member.shown_flairs if award.note or award.flair.description],
     })
 
 
@@ -381,11 +390,48 @@ def waitlist(request):
                 or WaitlistRequest.objects.filter(email__iexact=email).exists()
             )
             if not already_known:
-                form.save()
+                wreq = form.save(commit=False)
+                wreq.invitation = invites.from_session(request, email)
+                wreq.save()
             return redirect("accounts:waitlist_done")
     else:
         form = WaitlistForm()
     return render(request, "accounts/waitlist.html", {"form": form})
+
+
+# --- Invite a member ---------------------------------------------------------------
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def invite(request):
+    """The member's invitation page: their own QR code and link, big enough
+    to hold up to someone, and the box that emails an invitation (which the
+    dashboard's box also posts to)."""
+    if request.method == "POST":
+        form = InviteForm(request.POST)
+        if form.is_valid():
+            ok, message = invites.send_invitation(request.user, form.cleaned_data["email"], request)
+            (messages.success if ok else messages.info)(request, message)
+        else:
+            messages.error(request, "That doesn't look like an email address.")
+        if request.POST.get("back") == "page":
+            return redirect("accounts:invite")
+        return redirect(reverse("dashboard:home") + "#invite")
+    return render(request, "accounts/invite.html", {
+        "nav_active": "dashboard", "invite": invites.tools(request.user, request),
+    })
+
+
+def invite_accept(request, token):
+    """PUBLIC: where an invitation email's link lands. Remembers who
+    invited the visitor, then shows the two ways to join. A link that is
+    wrong or already used shows the same page without a name."""
+    if request.user.is_authenticated:
+        return redirect("dashboard:home")
+    return render(request, "accounts/invite_welcome.html", {
+        "inviter": invites.remember(request, token),
+    })
 
 
 def waitlist_done(request):
@@ -393,9 +439,59 @@ def waitlist_done(request):
     return render(request, "accounts/waitlist_done.html")
 
 
+FORGOT_TRIES_PER_HOUR = 10  # "Forgotten your password?" from one place, in an hour
+
+
+def forgot_password(request):
+    """"Forgotten your password?": email the address a link to choose a new one.
+
+    Anyone can type any address, so the next page reads the same whether or
+    not it has an account; what happens is told by email to the address
+    itself (accounts.services.request_password_reset), which also limits
+    how many emails one address gets.
+    """
+    import logging
+
+    from panel.models import AuditLog
+
+    from .services import request_password_reset
+
+    if request.user.is_authenticated:
+        messages.info(request, "You're logged in: change your password from your profile.")
+        return redirect("accounts:profile")
+    form = ForgotPasswordForm(request.POST or None)
+    if request.method == "POST":
+        if not allow(f"forgot-password:{client_ip(request)}", FORGOT_TRIES_PER_HOUR, 3600):
+            form.add_error(None, "Too many tries from here. Wait an hour, or email the committee.")
+            return render(request, "accounts/forgot_password.html", {"form": form}, status=429)
+        if form.is_valid():
+            address = form.cleaned_data["email"]
+            try:
+                request_password_reset(address, request)
+            except Exception:
+                # Said nowhere on screen, or the page would tell strangers which
+                # addresses have accounts; the audit log and Site health see it.
+                logging.getLogger(__name__).exception("Could not send a password reset email")
+                AuditLog.record(None, "password_reset_failed", target=address.lower(),
+                                detail="the email could not be sent")
+            request.session["forgot_password_email"] = address
+            return redirect("accounts:forgot_password_sent")
+    return render(request, "accounts/forgot_password.html", {"form": form})
+
+
+def forgot_password_sent(request):
+    from .services import link_lifetime
+
+    return render(request, "accounts/forgot_password_sent.html", {
+        "email": request.session.pop("forgot_password_email", ""),
+        "lifetime": link_lifetime(),
+    })
+
+
 class SetPasswordView(auth_views.PasswordResetConfirmView):
-    """Approved associates land here from their invite email to choose a
-    password (uidb64 + token, single-use)."""
+    """Where a set-password link lands: approved associates choosing their
+    first password, and anyone the committee sent a new one (uidb64 +
+    token, single-use)."""
 
     template_name = "accounts/set_password.html"
     success_url = reverse_lazy("accounts:login")
@@ -403,9 +499,25 @@ class SetPasswordView(auth_views.PasswordResetConfirmView):
     def form_valid(self, form):
         messages.success(
             self.request,
-            "Password set — you can now log in with your email address.",
+            f"Password set. Log in below with your email address, {form.user.email}, and your new password.",
         )
         return super().form_valid(form)
+
+
+@login_required
+@require_http_methods(["POST"])
+def flair_visibility(request, pk):
+    """Show or hide one of your own flairs on your profile."""
+    from .models import MemberFlair
+
+    award = get_object_or_404(MemberFlair.objects.select_related("flair"), pk=pk, member=request.user)
+    award.hidden = request.POST.get("show") != "1"
+    award.save(update_fields=["hidden"])
+    messages.success(
+        request,
+        f"{award.flair} is {'hidden from' if award.hidden else 'back on'} your profile.",
+    )
+    return redirect(reverse("members:profile", args=[request.user.username]) + "#my-flairs")
 
 
 # --- One-time WhatsApp invite ---------------------------------------------------

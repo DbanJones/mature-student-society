@@ -1,0 +1,41 @@
+{% extends "panel/base_panel.html" %}
+{% load static %}
+
+{% block title %}Committee actions{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/minutes.css' %}">{% endblock %}
+
+{% block panel_content %}
+<div class="page-head">
+  <div>
+    <h1>Actions</h1>
+    <p class="muted">Who agreed to do what, across every meeting{% if overdue_count %}: {{ overdue_count }} overdue{% endif %}. Each person sees their own on their dashboard.</p>
+  </div>
+</div>
+
+<datalist id="people">{% for label in people %}<option value="{{ label }}">{% endfor %}</datalist>
+<form method="get" class="card filter-bar">
+  <input type="text" name="person" value="{{ person }}" list="people" autocomplete="off" placeholder="Anyone: type a name to see one person's" aria-label="Person">
+  <select name="status" aria-label="Status">
+    <option value="open"{% if status == 'open' %} selected{% endif %}>Open</option>
+    <option value="overdue"{% if status == 'overdue' %} selected{% endif %}>Overdue</option>
+    <option value="done"{% if status == 'done' %} selected{% endif %}>Done</option>
+    <option value="dropped"{% if status == 'dropped' %} selected{% endif %}>Dropped</option>
+    <option value="all"{% if status == 'all' %} selected{% endif %}>All</option>
+  </select>
+  <button type="submit" class="btn btn-small">Show</button>
+</form>
+
+{% if actions %}
+  {% regroup actions by owner_name as by_person %}
+  {% for group in by_person %}
+    <div class="card">
+      <h2>{{ group.grouper|default:"Nobody yet" }} <span class="small muted">{{ group.list|length }}</span></h2>
+      <ul class="mm-actions">
+        {% for action in group.list %}{% include "minutes/_action.html" with show_meeting=True fixed=True %}{% endfor %}
+      </ul>
+    </div>
+  {% endfor %}
+{% else %}
+  <div class="empty">No actions match.</div>
+{% endif %}
+{% endblock %}

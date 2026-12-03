@@ -113,12 +113,12 @@ class MailingListDownloadTests(TestCase):
 
     def test_the_mailer_tab_offers_the_download_with_counts(self):
         page = self.client.get(reverse("panel:mailer"))
-        self.assertContains(page, 'action="' + reverse("panel:mailer_download") + '"')
-        self.assertContains(page, '<option value="both" selected>Both: website members and the old list, each person '
-                                  'once (4)</option>', html=True)
-        self.assertNotContains(page, '<option value="address"')  # nothing to download for "one address"
-        self.assertContains(page, f'<option value="stopped">{services.STOPPED_LABEL} (3)</option>', html=True)
-        self.assertContains(page, 'href="https://lists.srcf.net/mailman/admindb/mss-members"')  # held posts
+        self.assertContains(page, 'action="' + reverse("panel:mailer_download") + '"', count=2)
+        self.assertContains(page, '<input type="hidden" name="audience" value="both">', html=True)
+        self.assertContains(page, "<strong>Everyone the mailer reaches</strong> <span class=\"small muted\">(4)</span>", html=True)
+        self.assertContains(page, '<input type="hidden" name="audience" value="stopped">', html=True)
+        self.assertContains(page, "(3), to take off a mailing list")
+        self.assertNotContains(page, "<select")  # nothing to choose: one list, and the people who stopped it
         self.assertContains(page, 'href="' + reverse("panel:mailing_list") + '"')  # where the list is managed
         self.assertNotContains(page, 'name="since"')
 
@@ -163,9 +163,8 @@ class SocietyAddressesTests(TestCase):
         admin = member("ad999", is_portal_admin=True)
         self.client.force_login(admin)
         page = self.client.get(reverse("panel:mailer"))
-        self.assertContains(page, 'value="mss-members@srcf.net"')  # "One address" starts on the list
-        self.assertContains(page, "The society's mailing list is mss-members@srcf.net.")
-        self.assertContains(page, "One address: the society&#x27;s mailing list, or a check")
+        self.assertContains(page, "keeps its own subscribers")
+        self.assertNotContains(page, "One address")  # the mailer reaches everyone itself, never through the list
 
     def test_the_migration_fills_in_the_list_only_where_none_is_set(self):
         import importlib
@@ -241,30 +240,23 @@ class ListAndWebsiteTests(TestCase):
         self.client.force_login(self.admin)
         member("lw002")
 
-    def send(self, audience, recipient=""):
+    def send(self, **extra):
         return self.client.post(reverse("panel:mailer"), {
-            "audience": audience, "recipient": recipient, "subject": "What's On", "body": "Hello", "action": "send",
+            "subject": "What's On", "body": "Hello", "action": "send", **extra,
         }, follow=True)
 
-    def test_the_same_mailer_never_goes_to_the_list_and_a_website_audience(self):
+    def test_the_mailer_never_posts_to_the_list(self):
         from django.core import mail
 
-        self.send("address", "mss-members@srcf.net")
-        self.assertEqual(len(mail.outbox), 1)
-        refused = self.send("members")
-        self.assertContains(refused, "This mailer went to “mss-members@srcf.net”")
-        self.assertEqual(len(mail.outbox), 1)
-        self.send("address", "someone.else@example.org")  # a check to another address still goes
-        self.assertEqual(len(mail.outbox), 2)
+        self.send(audience="address", recipient="mss-members@srcf.net")  # old choices are ignored
+        self.assertGreater(len(mail.outbox), 0)
+        for message in mail.outbox:
+            self.assertNotIn("mss-members@srcf.net", [a.lower() for a in message.recipients()])
 
-    def test_and_the_other_way_round(self):
-        from django.core import mail
-
-        self.send("both")
-        sent = len(mail.outbox)
-        self.assertGreater(sent, 0)
-        self.send("address", "MSS-Members@srcf.net")  # however it's typed
-        self.assertEqual(len(mail.outbox), sent)
+    def test_the_list_page_says_the_mailer_does_not_post_to_it(self):
+        page = self.client.get(reverse("panel:mailing_list"))
+        self.assertContains(page, "It never goes through this list")
+        self.assertNotContains(page, "One address")
 
     def test_stopping_the_websites_mailer_says_the_list_is_separate(self):
         from django.core import mail

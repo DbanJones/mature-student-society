@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import flair_views, import_views, login_views, views
 
 app_name = "panel"
 
@@ -16,6 +16,7 @@ urlpatterns = [
     path("people/mailing-list/download/", views.mailing_list_download, name="mailing_list_download"),
     path("people/mailing-list/<int:pk>/done/", views.mailing_list_done, name="mailing_list_done"),
     path("people/mailing-list/<int:pk>/forget/", views.mailing_list_forget, name="mailing_list_forget"),
+    path("people/invitations/", views.invitations, name="invitations"),
     path("members/", views.members, name="members"),
     path("members/<int:pk>/edit/", views.member_edit, name="member_edit"),
     path("members/<int:pk>/toggle-admin/", views.member_toggle_admin, name="member_toggle_admin"),
@@ -27,11 +28,24 @@ urlpatterns = [
     path("members/<int:pk>/delete/", views.member_delete, name="member_delete"),
     path("members/<int:pk>/reset-whatsapp/", views.member_reset_whatsapp, name="member_reset_whatsapp"),
     path("members/<int:pk>/remind/", views.member_remind, name="member_remind"),
+    path("members/<int:pk>/password/", login_views.member_password, name="member_password"),
+    path("people/flairs/", flair_views.flair_list, name="flairs"),
+    path("people/flairs/give/", flair_views.flair_give, name="flair_give"),
+    path("people/flairs/<int:pk>/", flair_views.flair_edit, name="flair_edit"),
+    path("people/flairs/<int:pk>/delete/", flair_views.flair_delete, name="flair_delete"),
+    path("people/flairs/taken/<int:pk>/", flair_views.flair_take, name="flair_take"),
     path("members/cleanup/", views.members_cleanup, name="members_cleanup"),
     path("members/bulk/", views.members_bulk, name="members_bulk"),
     path("content/pages/<int:pk>/toggle/", views.page_toggle, name="page_toggle"),
     path("events/", views.events_admin, name="events"),
     path("events/space-saver/", views.space_saver, name="space_saver"),
+    path("events/import/", import_views.event_import, name="event_import"),
+    path("events/import/template.csv", import_views.event_import_template, name="event_import_template"),
+    path("events/import/<int:pk>/", import_views.event_import_batch, name="event_import_batch"),
+    path("events/import/<int:pk>/action/", import_views.event_import_action, name="event_import_action"),
+    path("events/import/<int:pk>/duplicates/", import_views.event_import_duplicates, name="event_import_duplicates"),
+    path("events/import/<int:pk>/resolve/", import_views.event_import_resolve, name="event_import_resolve"),
+    path("events/import/row/<int:pk>/", import_views.draft_edit, name="draft_edit"),
     path("events/<int:pk>/action/", views.event_action, name="event_action"),
     path("polls/", views.polls, name="polls"),
     path("surveys/", views.surveys, name="surveys"),
@@ -44,6 +58,8 @@ urlpatterns = [
     path("content/", views.content, name="content"),
     path("content/pages/", views.pages, name="pages"),
     path("content/navigation/", views.navigation, name="navigation"),
+    path("content/ball-event/", views.ball_event, name="ball_event"),
+    path("content/link-names/", views.nav_labels, name="nav_labels"),
     path("content/banner/", views.banner, name="banner"),
     path("content/term-dates/", views.term_dates, name="term_dates"),
     path("content/about/", views.about_content, name="about"),
@@ -60,7 +76,8 @@ urlpatterns = [
     path("content/pages/<int:pk>/delete/", views.page_delete, name="page_delete"),
     path("content/pages/<int:pk>/move/", views.page_move, name="page_move"),
     path("content/pages/<int:pk>/section/", views.page_section, name="page_section"),
-    path("content/text/<str:key>/", views.text_edit, name="text_edit"),
+    path("content/pages/text/<slug:page_key>/", views.page_text, name="page_text"),
+    path("content/pages/text/<slug:page_key>/body/", views.page_body_create, name="page_body_create"),
     path("content/pictures/", views.pictures, name="pictures"),
     path("content/pictures/<int:pk>/delete/", views.picture_delete, name="picture_delete"),
     path("content/dept-contacts/new/", views.dept_contact_add, name="dept_contact_add"),
@@ -81,6 +98,7 @@ urlpatterns = [
     path("stats/", views.stats, name="stats"),
     path("mailer/", views.mailer, name="mailer"),
     path("mailer/download/", views.mailer_download, name="mailer_download"),
+    path("mailer/preview/", views.mailer_preview, name="mailer_preview"),
     path("audit/", views.audit, name="audit"),
     path("health/", views.health, name="health"),
     path("health/run/", views.health_run, name="health_run"),

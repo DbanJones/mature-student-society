@@ -7,6 +7,8 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import slugify
 
+LUNCH_SWAP_SLUG = "lunch-swap"
+
 
 class Category(models.Model):
     """An event tag, e.g. History Club, Supper Club, Coffee Club.
@@ -122,7 +124,7 @@ class Event(models.Model):
     slug = models.SlugField(
         max_length=180, unique=True, blank=True,
         help_text="Set automatically from the title and date, e.g. "
-                  "winter-ball-12-dec-2026.",
+                  "bridgemas-formal-12-dec-2026.",
     )
     description = models.TextField(
         blank=True, help_text="Markdown supported (links, lists, emphasis)."
@@ -207,7 +209,7 @@ class Event(models.Model):
     RESERVED_SLUGS = {"new", "tags"}
 
     def build_slug(self):
-        """'Winter Ball' on 12 Dec 2026 → 'winter-ball-12-dec-2026' (de-duped)."""
+        """'Bridgemas Formal' on 12 Dec 2026 → 'bridgemas-formal-12-dec-2026' (de-duped)."""
         # Format the day without a leading zero portably: the strftime "%-d"
         # flag is glibc-only and raises on Windows, so build it from .day.
         local_start = timezone.localtime(self.start)
@@ -222,6 +224,15 @@ class Event(models.Model):
         return slug
 
     def save(self, *args, **kwargs):
+        update_fields = kwargs.get("update_fields")
+        rule_applies = update_fields is None or bool(
+            {"category", "category_id", "members_only"} & set(update_fields)
+        )
+        if rule_applies and not self.members_only and self.is_lunch_swap:
+            # Lunch swaps are for members: no form or panel action can open one up.
+            self.members_only = True
+            if update_fields is not None:
+                kwargs["update_fields"] = set(update_fields) | {"members_only"}
         if not self.slug:
             self.slug = self.build_slug()
             update_fields = kwargs.get("update_fields")
@@ -240,8 +251,23 @@ class Event(models.Model):
         return self.pk is not None and hasattr(self, "formal_listing")
 
     @property
+    def is_lunch_swap(self):
+        """A lunch at the host's college. An ordinary event in every other way."""
+        return self.category_id is not None and self.category.slug == LUNCH_SWAP_SLUG
+
+    @property
     def effective_host(self):
         return self.host or self.created_by
+
+    @property
+    def map_query(self):
+        """What the map is asked to find. A lunch is looked up by its college
+        alone, so the pin is the right college whatever the meeting point says;
+        the meeting point is still shown as words on the page."""
+        if self.location and self.is_lunch_swap:
+            from .lunch import college_in  # lunch.py imports this module
+            return college_in(self.location) or self.location
+        return self.location
 
     @property
     def map_embed_url(self):
@@ -249,7 +275,7 @@ class Event(models.Model):
         if not self.location:
             return ""
         return "https://www.google.com/maps?" + urlencode(
-            {"q": f"{self.location}, Cambridge, UK", "output": "embed"}
+            {"q": f"{self.map_query}, Cambridge, UK", "output": "embed"}
         )
 
     # --- attendance -----------------------------------------------------------
@@ -372,3 +398,90 @@ class RSVP(models.Model):
 
     def __str__(self):
         return f"{self.user} → {self.event} [{self.status}]"
+
+
+class EventImport(models.Model):
+    """One spreadsheet of events uploaded on Admin -> Events -> Import.
+
+    Each row becomes a DraftEvent: checked, fixed if need be, and then added
+    to the calendar one at a time or all at once (events/importing.py).
+    """
+
+    file_name = models.CharField(max_length=200)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+    )
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+    # The sheet's own headings for each column the site read, e.g.
+    # {"title": "Event name", "date": "Date"}; and the rows it passed over.
+    columns = models.JSONField(default=dict, blank=True)
+    skipped = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        ordering = ["-uploaded_at", "-pk"]
+
+    def __str__(self):
+        return self.file_name
+
+
+class DraftEvent(models.Model):
+    """One row of an uploaded spreadsheet: an event not on the calendar yet.
+
+    ``issues`` holds what stops it going on the calendar, by field, as read
+    from the sheet ("couldn't read the date 31/02/2027"); editing a field
+    clears its issue. ``remarks`` are things worth knowing that don't stop
+    it (the host named isn't a member, so it will be whoever adds it).
+    Missing details, clashes and duplicates are worked out when shown.
+
+    ``given`` lists the fields the sheet filled in: overwriting an event
+    already on the calendar copies those and leaves the rest as they are.
+    ``outcome`` says how the row was dealt with: added as a new event,
+    used to overwrite an event (``event`` is then that event), or dropped
+    in favour of the event already on the calendar (``matched_event``).
+    ``different_from`` is an event someone said this row is not a copy of.
+    """
+
+    class Outcome(models.TextChoices):
+        ADDED = "added", "Added to the calendar"
+        UPDATED = "updated", "Overwrote an event"
+        KEPT = "kept", "Kept the calendar's event"
+
+    batch = models.ForeignKey(EventImport, on_delete=models.CASCADE, related_name="drafts")
+    row = models.PositiveIntegerField(help_text="Its row in the spreadsheet.")
+    title = models.CharField(max_length=140, blank=True)
+    start = models.DateTimeField(null=True, blank=True)
+    end = models.DateTimeField(null=True, blank=True)
+    location = models.CharField(max_length=200, blank=True)
+    category = models.ForeignKey(
+        Category, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+    )
+    description = models.TextField(blank=True)
+    capacity = models.PositiveIntegerField(null=True, blank=True)
+    members_only = models.BooleanField(default=False)
+    is_official = models.BooleanField(default=False)
+    host = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+    )
+    issues = models.JSONField(default=dict, blank=True)
+    remarks = models.JSONField(default=list, blank=True)
+    given = models.JSONField(default=list, blank=True)
+    outcome = models.CharField(max_length=8, blank=True, choices=Outcome.choices)
+    event = models.ForeignKey(
+        Event, null=True, blank=True, on_delete=models.SET_NULL, related_name="drafts",
+    )
+    matched_event = models.ForeignKey(
+        Event, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+    )
+    different_from = models.ForeignKey(
+        Event, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+    )
+    added_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+    )
+    added_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["row", "pk"]
+
+    def __str__(self):
+        return self.title or f"Row {self.row}"

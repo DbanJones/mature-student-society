@@ -21,31 +21,31 @@
     </a>
     <a class="nav-menu-link" href="{% url 'core:menu' %}">Menu</a>
     <nav class="site-nav" aria-label="Main">
-      <a href="{% url 'events:calendar' %}" class="{% if nav_active == 'calendar' %}active{% endif %}">Event Calendar</a>
+      <a href="{% url 'events:calendar' %}" class="{% if nav_active == 'calendar' %}active{% endif %}">{{ nav_labels.calendar }}</a>
       <details class="nav-group">
-        <summary class="{% if nav_active == 'guide' %}active{% endif %}">Guide</summary>
+        <summary class="{% if nav_active == 'guide' %}active{% endif %}">{{ nav_labels.guide_menu }}</summary>
         <div class="nav-menu">
-          <a href="{% url 'guide:index' %}">📖 The Guide</a>
-          <a href="{% url 'faq:contacts' %}">🧭 Who to contact</a>
-          <a href="{% url 'faq:colleges' %}">🏰 Colleges</a>
-          <a href="{% url 'faq:departments' %}">🔬 Departments</a>
+          <a href="{% url 'guide:index' %}">📖 {{ nav_labels.guide }}</a>
+          <a href="{% url 'faq:contacts' %}">🧭 {{ nav_labels.contacts }}</a>
+          <a href="{% url 'faq:colleges' %}">🏰 {{ nav_labels.colleges }}</a>
+          <a href="{% url 'faq:departments' %}">🔬 {{ nav_labels.departments }}</a>
           {% for page in nav_pages_guide %}<a href="{{ page.get_absolute_url }}">{{ page.nav_label }}</a>{% endfor %}
         </div>
       </details>
       <details class="nav-group">
-        <summary class="{% if nav_active == 'about' or nav_active == 'testimonials' or nav_active == 'groups' or nav_active == 'supper' or nav_active == 'ball' or nav_active == 'polls' or nav_active|slice:':5' == 'page-' %}active{% endif %}">About</summary>
+        <summary class="{% if nav_active == 'about' or nav_active == 'testimonials' or nav_active == 'groups' or nav_active == 'supper' or nav_active == 'ball' or nav_active == 'polls' or nav_active|slice:':5' == 'page-' %}active{% endif %}">{{ nav_labels.about_menu }}</summary>
         <div class="nav-menu nav-menu-wide">
-          {% if "about" in visible_tabs %}<a href="{% url 'core:about' %}">🦁 About MSS</a>{% endif %}
-          {% if "ball" in visible_tabs %}<a href="{% url 'core:winter_ball' %}">❄️ Winter Ball</a>{% endif %}
-          <a href="{% url 'core:wellbeing' %}">💙 Wellbeing</a>
-          {% if "testimonials" in visible_tabs %}<a href="{% url 'testimonials:index' %}">🗣️ Testimonials</a>{% endif %}
-          <a href="{% url 'polls:index' %}">📊 Polls</a>
-          <a href="{% url 'core:policies' %}">🤝 Community policies</a>
+          {% if "about" in visible_tabs %}<a href="{% url 'core:about' %}">🦁 {{ nav_labels.about }}</a>{% endif %}
+          {% if "ball" in visible_tabs %}<a href="{% url 'core:winter_ball' %}">❄️ {{ nav_labels.ball }}</a>{% endif %}
+          <a href="{% url 'core:wellbeing' %}">💙 {{ nav_labels.wellbeing }}</a>
+          {% if "testimonials" in visible_tabs %}<a href="{% url 'testimonials:index' %}">🗣️ {{ nav_labels.testimonials }}</a>{% endif %}
+          <a href="{% url 'polls:index' %}">📊 {{ nav_labels.polls }}</a>
+          <a href="{% url 'core:policies' %}">🤝 {{ nav_labels.policies }}</a>
           {% for page in nav_pages %}
             <a href="{{ page.get_absolute_url }}">{{ page.nav_label }}</a>
           {% endfor %}
           {% if nav_groups %}
-            <a class="nav-menu-heading" href="{% url 'events:groups' %}">Groups <span aria-hidden="true">→</span></a>
+            <a class="nav-menu-heading" href="{% url 'events:groups' %}">{{ nav_labels.groups }} <span aria-hidden="true">→</span></a>
             <div class="nav-menu-groups">
               {% for group in nav_groups %}
                 <a href="{{ group.get_absolute_url }}">{{ group.emoji }} {{ group.name }}</a>
@@ -61,15 +61,17 @@
         <a href="{% url 'notifications:index' %}" class="nav-bell{% if nav_active == 'notifications' %} active{% endif %}"
            aria-label="Notifications{% if unread_notifications %}, {{ unread_notifications }} unread{% endif %}" title="Notifications">🔔{% if unread_notifications %}<span class="nav-badge">{{ unread_notifications }}</span>{% endif %}</a>
         <details class="nav-group">
-          <summary class="{% if nav_active == 'dashboard' or nav_active == 'members' or nav_active == 'messages' or nav_active == 'surveys' or nav_active == 'formals' %}active{% endif %}">Members portal{% if unread_messages %}<span class="nav-badge">{{ unread_messages }}</span>{% endif %}</summary>
+          <summary class="{% if nav_active == 'dashboard' or nav_active == 'members' or nav_active == 'messages' or nav_active == 'surveys' or nav_active == 'formals' or nav_active == 'minutes' %}active{% endif %}">{{ nav_labels.portal_menu }}{% if unread_messages %}<span class="nav-badge">{{ unread_messages }}</span>{% endif %}</summary>
           <div class="nav-menu">
-            {% url 'formals:index' as formals_url %}{% if formals_url %}<a href="{{ formals_url }}">Formal Exchange</a>{% endif %}
-            <a href="{% url 'dashboard:home' %}">🏠 Dashboard</a>
-            {% if "members" in visible_tabs %}<a href="{% url 'members:directory' %}">👥 Members</a>{% endif %}
-            {% if "messages" in visible_tabs %}<a href="{% url 'inbox:inbox' %}">💬 Messages{% if unread_messages %}<span class="nav-badge">{{ unread_messages }}</span>{% endif %}</a>{% endif %}
-            <a href="{% url 'surveys:index' %}">📋 Surveys</a>
+            {% url 'formals:index' as formals_url %}{% if formals_url %}<a href="{{ formals_url }}">{{ nav_labels.formals }}</a>{% endif %}
+            <a href="{% url 'dashboard:home' %}">🏠 {{ nav_labels.dashboard }}</a>
+            {% if "members" in visible_tabs %}<a href="{% url 'members:directory' %}">👥 {{ nav_labels.members }}</a>{% endif %}
+            {% if "messages" in visible_tabs %}<a href="{% url 'inbox:inbox' %}">💬 {{ nav_labels.messages }}{% if unread_messages %}<span class="nav-badge">{{ unread_messages }}</span>{% endif %}</a>{% endif %}
+            <a href="{% url 'surveys:index' %}">📋 {{ nav_labels.surveys }}</a>
+            {% url 'minutes:published' as minutes_url %}{% if minutes_url %}<a href="{{ minutes_url }}">🗒️ {{ nav_labels.minutes }}</a>{% endif %}
+            {% url 'accounts:invite' as invite_url %}{% if invite_url %}<a href="{{ invite_url }}">🤝 {{ nav_labels.invite }}</a>{% endif %}
             {% for page in nav_pages_members %}<a href="{{ page.get_absolute_url }}">{{ page.nav_label }}</a>{% endfor %}
-            <a href="{% url 'accounts:profile' %}">✏️ My profile</a>
+            <a href="{% url 'accounts:profile' %}">✏️ {{ nav_labels.profile }}</a>
             <form method="post" action="{% url 'accounts:logout' %}" class="nav-logout">
               {% csrf_token %}
               <button type="submit" class="linklike">👋 Log out</button>
@@ -128,16 +130,16 @@
       <a href="mailto:{{ site_config.contact_email }}">{{ site_config.contact_email }}</a>
     </div>
     <div class="footer-links">
-      <a href="{% url 'events:calendar' %}">Event Calendar</a>
-      <a href="{% url 'events:groups' %}">Groups</a>
-      {% if "ball" in visible_tabs %}<a href="{% url 'core:winter_ball' %}">Winter Ball</a>{% endif %}
-      <a href="{% url 'guide:index' %}">Mature Students Guide</a>
-      <a href="{% url 'faq:contacts' %}">Who to contact</a>
-      <a href="{% url 'core:wellbeing' %}">Wellbeing</a>
-      {% if "testimonials" in visible_tabs %}<a href="{% url 'testimonials:index' %}">Testimonials</a>{% endif %}
-      <a href="{% url 'core:policies' %}">Community policies</a>
-      <a href="{% url 'core:terms' %}">Terms and conditions</a>
-      <a href="{% url 'accounts:waitlist' %}">Join without a CRSid</a>
+      <a href="{% url 'events:calendar' %}">{{ nav_labels.calendar }}</a>
+      <a href="{% url 'events:groups' %}">{{ nav_labels.groups }}</a>
+      {% if "ball" in visible_tabs %}<a href="{% url 'core:winter_ball' %}">{{ nav_labels.ball }}</a>{% endif %}
+      <a href="{% url 'guide:index' %}">{{ nav_labels.guide_footer }}</a>
+      <a href="{% url 'faq:contacts' %}">{{ nav_labels.contacts }}</a>
+      <a href="{% url 'core:wellbeing' %}">{{ nav_labels.wellbeing }}</a>
+      {% if "testimonials" in visible_tabs %}<a href="{% url 'testimonials:index' %}">{{ nav_labels.testimonials }}</a>{% endif %}
+      <a href="{% url 'core:policies' %}">{{ nav_labels.policies }}</a>
+      <a href="{% url 'core:terms' %}">{{ nav_labels.terms }}</a>
+      <a href="{% url 'accounts:waitlist' %}">{{ nav_labels.waitlist }}</a>
       {% if site_config.instagram_url %}<a href="{{ site_config.instagram_url }}">Instagram</a>{% endif %}
       {% if site_config.facebook_url %}<a href="{{ site_config.facebook_url }}">Facebook</a>{% endif %}
     </div>

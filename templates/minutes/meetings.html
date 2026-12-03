@@ -1,0 +1,72 @@
+{% extends "panel/base_panel.html" %}
+{% load static %}
+
+{% block title %}Committee meetings{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/minutes.css' %}">{% endblock %}
+
+{% block panel_content %}
+<div class="page-head">
+  <div>
+    <h1>Committee meetings</h1>
+    <p class="muted">
+      Start an agenda, take the minutes under each item, and keep track of who agreed to do what.
+      {{ open_count }} action{{ open_count|pluralize }} open{% if overdue_count %}, <a href="{% url 'minutes:actions' %}?status=overdue">{{ overdue_count }} overdue</a>{% endif %}.
+    </p>
+  </div>
+</div>
+
+<form method="get" action="{% url 'minutes:search' %}" class="card filter-bar" role="search">
+  <input type="search" name="q" placeholder="Search every agenda, minute, decision and action…" aria-label="Search the meetings">
+  <button type="submit" class="btn btn-small">Search</button>
+  <a class="small" href="{% url 'minutes:search' %}?what=decisions">All decisions</a>
+  <a class="small" href="{% url 'minutes:actions' %}">Open actions</a>
+</form>
+
+<div class="grid grid-2" style="align-items:start">
+  <div class="card">
+    <h2>New meeting</h2>
+    <form method="post">
+      {% csrf_token %}
+      {% for field in form %}
+        <p>{{ field.label_tag }} {{ field }}{{ field.errors }}</p>
+      {% endfor %}
+      <button type="submit" class="btn btn-accent">Start the agenda</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Standing agenda</h2>
+    <p class="small muted">
+      What every new meeting starts with. One item per line; add
+      <code>| 5</code> for the minutes it gets and <code>| Name</code> for who leads it.
+      The line <code>...</code> is where the business of the meeting goes.
+    </p>
+    <form method="post" action="{% url 'minutes:standing' %}">
+      {% csrf_token %}
+      <textarea name="standing_items" rows="8" aria-label="Standing agenda">{{ standing_items }}</textarea>
+      <p><button type="submit" class="btn btn-small">Save standing agenda</button></p>
+    </form>
+  </div>
+</div>
+
+{% if years|length > 1 %}
+  <p class="mm-chips">
+    <a class="mm-chip{% if not year %} active{% endif %}" href="{% url 'minutes:meetings' %}">All years</a>
+    {% for y in years %}<a class="mm-chip{% if y == year %} active{% endif %}" href="?year={{ y }}">{{ y }}–{{ y|add:1 }}</a>{% endfor %}
+  </p>
+{% endif %}
+
+{% if upcoming or past %}
+  <div class="table-scroll">
+    <table class="data">
+      <thead><tr><th>Meeting</th><th>When</th><th>Stage</th><th>Items</th><th>Open actions</th></tr></thead>
+      <tbody>
+        {% for meeting in upcoming %}{% include "minutes/_meeting_row.html" with coming=True %}{% endfor %}
+        {% for meeting in past %}{% include "minutes/_meeting_row.html" %}{% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <div class="empty">No meetings yet. Start the first agenda above.</div>
+{% endif %}
+{% endblock %}

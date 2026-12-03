@@ -1,0 +1,80 @@
+{% extends "panel/base_panel.html" %}
+
+{% block title %}Import events{% endblock %}
+
+{% block panel_content %}
+<div class="page-head">
+  <div>
+    <h1>Import events from a spreadsheet</h1>
+    <p class="muted">
+      Plan the term in Excel or Google Sheets, one row per event, and upload it here. Each row becomes a
+      draft: nothing goes on the calendar until you've checked it and added it.
+    </p>
+  </div>
+  <div class="actions">
+    <a class="btn btn-ghost btn-small" href="{% url 'panel:event_import_template' %}">Download the template</a>
+  </div>
+</div>
+
+<div class="grid grid-2" style="align-items:start">
+  <div class="card">
+    <h2>Upload a spreadsheet</h2>
+    <form method="post" enctype="multipart/form-data" class="import-form">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      <p>{{ form.file.label_tag }} {{ form.file }}<span class="helptext">{{ form.file.help_text }}</span>{{ form.file.errors }}</p>
+      <p>{{ form.category.label_tag }} {{ form.category }}{{ form.category.errors }}</p>
+      <p class="import-check"><label>{{ form.official }} {{ form.official.label }}</label><span class="helptext">{{ form.official.help_text }}</span></p>
+      <p class="import-check"><label>{{ form.members_only }} {{ form.members_only.label }}</label><span class="helptext">{{ form.members_only.help_text }}</span></p>
+      <button type="submit" class="btn btn-accent">Read the spreadsheet</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>What the sheet needs</h2>
+    <p class="small">
+      A heading row naming the columns, then one event per row. <strong>Title</strong> and <strong>Date</strong>
+      are needed; everything else is optional, in any order. Other columns are ignored, and a title line above
+      the headings is fine. Up to {{ max_rows }} events at a time.
+    </p>
+    <details class="import-columns">
+      <summary class="small">The columns, and the other names they can go by</summary>
+      <table class="data">
+        <thead><tr><th>Column</th><th>Also read as</th></tr></thead>
+        <tbody>
+          {% for label, names in columns %}<tr><td><strong>{{ label }}</strong></td><td class="small muted">{{ names|join:", " }}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </details>
+    <ul class="small import-tips">
+      <li><strong>Dates</strong> are read day first, as in Britain: 3/4/2027 is 3 April. “Sat 12 Dec” and Excel's own dates work too; a date without a year is the next one to come.</li>
+      <li><strong>Times</strong> can be 19:30, 7.30pm or a range in one cell such as 7–9pm. With no end time an event lasts two hours.</li>
+      <li><strong>Tag</strong> is the name of one of the site's tags. A row without one takes the tag chosen here.</li>
+      <li><strong>Host</strong> is a member's name or email address; empty means whoever adds the event.</li>
+      <li><strong>Members only</strong> and <strong>Official</strong> take yes or no.</li>
+    </ul>
+  </div>
+</div>
+
+<h2>Uploads</h2>
+{% if batches %}
+  <div class="table-scroll">
+    <table class="data">
+      <thead><tr><th>Spreadsheet</th><th>Uploaded</th><th>Events</th><th>On the calendar</th><th></th></tr></thead>
+      <tbody>
+        {% for batch in batches %}
+          <tr>
+            <td><a href="{% url 'panel:event_import_batch' batch.pk %}"><strong>{{ batch.file_name }}</strong></a></td>
+            <td class="small">{{ batch.uploaded_at|date:"j M Y, H:i" }}{% if batch.uploaded_by %}<br><span class="muted">{{ batch.uploaded_by.get_full_name|default:batch.uploaded_by.username }}</span>{% endif %}</td>
+            <td>{{ batch.total }}</td>
+            <td>{% if batch.added == batch.total and batch.total %}<span class="badge badge-ok">All {{ batch.added }}</span>{% else %}{{ batch.added }}{% endif %}</td>
+            <td><a class="btn btn-small btn-ghost" href="{% url 'panel:event_import_batch' batch.pk %}">Review</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <div class="empty">Nothing uploaded yet. Download the template to start a sheet, or upload your own.</div>
+{% endif %}
+{% endblock %}

@@ -326,19 +326,19 @@ class Command(BaseCommand):
         )
         vedanta_supper.save()
 
-        # The Winter Ball — the society's flagship night (12 December).
+        # The Bridgemas Formal — the society's flagship night (12 December).
         ball_start = timezone.make_aware(
             datetime.datetime(now.year, 12, 12, 19, 30)
         )
         if ball_start < now:
             ball_start = ball_start.replace(year=now.year + 1)
         ball = Event.objects.create(
-            title=f"MSS Winter Ball {ball_start.year}",
+            title=f"MSS Bridgemas Formal {ball_start.year}",
             description=(
-                "**The Mature Student Society Winter Ball** — our flagship "
+                "**The Mature Student Society Bridgemas Formal** — our flagship "
                 "black-tie evening of dinner, dancing and midwinter sparkle, "
                 "open to members and their partners.\n\n"
-                "See the [Winter Ball page](/winter-ball/) for the full "
+                "See the [Bridgemas Formal page](/bridgemas-formal/) for the full "
                 "programme, dress code and FAQs."
             ),
             category=categories["society-wide"],

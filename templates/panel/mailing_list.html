@@ -284,20 +284,13 @@
         and {{ contact_email }}, which the mailer sends from and asks replies to go to.</li>
     </ol>
   </details>
-  <details class="card ml-guide">
-    <summary><h2>Sending the What's On to the list</h2><span class="small muted">Four steps, and the one trap on Mailman's approval page</span></summary>
-    <ol class="small">
-      <li>On the <a href="{% url 'panel:mailer' %}">Mailer</a>, choose “One address” (it starts on the list) and send.</li>
-      <li>Mailman holds it, because the site isn't a subscriber, and emails mss-admins.</li>
-      <li>On the {% if pages.held %}<a href="{{ pages.held }}" rel="noopener">waiting posts page</a>{% else %}waiting
-        posts page{% endif %}, posts are grouped by sender, and Accept there releases every post held from that
-        address. If yours (check its subject and time) is the only one, choose Accept. If anything else is held from
-        it (an older What's On, or something you didn't send: anyone can fake a From address), open yours by its
-        number, choose Approve, and Discard the rest. Leave the boxes to add the sender to a filter, or to ban it,
-        unticked.</li>
-      <li>Send each What's On either to the list or to the website's audiences, not both, or people on both get it
-        twice.</li>
-    </ol>
-  </details>
+  <div class="card ml-guide">
+    <h2>The What's On and the list</h2>
+    <p class="small" style="margin:0">
+      The <a href="{% url 'panel:mailer' %}">Mailer</a> sends the What's On straight to everyone: the website's
+      members and the old mailing list, each person once. It never goes through this list, so don't post it here
+      as well, or people on both get it twice.
+    </p>
+  </div>
 </div>
 {% endblock %}

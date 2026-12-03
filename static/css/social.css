@@ -85,3 +85,12 @@
 .thread-compose { margin-top: 1rem; }
 .thread-compose textarea { min-height: 4.5rem; }
 .thread-compose-foot { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-top: .6rem; }
+
+/* Flairs on a profile */
+.flair-notes { list-style: none; margin: 1rem 0 0; padding: .8rem 0 0; border-top: 1px solid var(--line); display: grid; gap: .5rem; }
+.flair-notes li { display: flex; gap: .3rem .6rem; align-items: baseline; flex-wrap: wrap; }
+.flair-own { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
+.flair-own li { display: flex; gap: .4rem .7rem; align-items: center; flex-wrap: wrap; }
+.flair-own li form { margin: 0 0 0 auto; }
+.flair-own li.is-hidden .flair { opacity: .5; }
+.member-card-body .flair-mini { margin-left: .2rem; }

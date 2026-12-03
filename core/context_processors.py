@@ -2,7 +2,8 @@ import hashlib
 
 from django.utils import timezone
 
-from core.models import BUILTIN_TABS, SiteConfig, SitePage, visible_to
+from core import navlinks
+from core.models import BUILTIN_TABS, SiteConfig, SitePage, tab_visible_to, visible_to
 
 
 def banner_key(config=None):
@@ -28,6 +29,8 @@ def navigation(request):
 
     ``visible_tabs`` — set of built-in tab keys (supper, ball, about,
     members, messages) after applying the admin-controlled visibility.
+    ``nav_labels`` — the name of every built-in link, by key (see
+    core/navlinks.py); admins can rename them.
     ``nav_pages`` — published CMS pages that ask for a nav slot, under
     About; ``nav_pages_guide`` and ``nav_pages_members`` the same for the
     other two menus.
@@ -37,17 +40,10 @@ def navigation(request):
     """
     config = SiteConfig.get()
     user = request.user
-    visible = set()
-    for key, _label, _default in BUILTIN_TABS:
-        visibility = config.tab_visibility_for(key)
-        if visible_to(visibility, user):
-            visible.add(key)
-        elif (
-            visibility != "hidden"
-            and user.is_authenticated
-            and user.is_portal_admin
-        ):
-            visible.add(key)
+    visible = {
+        key for key, _label, _default in BUILTIN_TABS
+        if tab_visible_to(config, key, user)
+    }
     nav_pages = SitePage.objects.filter(is_published=True).exclude(nav_label="")
     by_section = {"about": [], "guide": [], "members": []}
     for page in nav_pages:
@@ -61,6 +57,7 @@ def navigation(request):
     nav_groups = list(groups)
     return {
         "visible_tabs": visible,
+        "nav_labels": navlinks.labels(config),
         "nav_pages": by_section["about"],
         "nav_pages_guide": by_section["guide"],
         "nav_pages_members": by_section["members"],

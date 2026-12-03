@@ -32,7 +32,10 @@ def clean_mobile_number(raw):
 
 
 class AssociateLoginForm(AuthenticationForm):
-    """Email + password login for associate accounts (username IS the email)."""
+    """Email + password login: associates (username IS the email), and
+    Raven members the committee has given a password. The email address may
+    be typed in any case; accounts.backends.EmailLoginBackend does the
+    matching."""
 
     error_messages = {
         "invalid_login": "That email and password didn't match. Passwords are "
@@ -50,6 +53,15 @@ class AssociateLoginForm(AuthenticationForm):
         self.fields["password"].widget.attrs.update(
             {"autocomplete": "current-password"}
         )
+
+
+class ForgotPasswordForm(forms.Form):
+    """"Forgotten your password?": the address to email a link to."""
+
+    email = forms.EmailField(
+        label="Your email address", max_length=254,
+        widget=forms.EmailInput(attrs={"autocomplete": "email", "autofocus": True}),
+    )
 
 
 class ProfileForm(forms.ModelForm):
@@ -215,6 +227,12 @@ class WaitlistForm(forms.ModelForm):
             self.instance.validate_unique(exclude=exclude)
         except forms.ValidationError as e:
             self._update_errors(e)
+
+
+class InviteForm(forms.Form):
+    """The dashboard's "Invite a member" box."""
+
+    email = forms.EmailField(max_length=254)
 
 
 class WhatsAppRequestForm(forms.ModelForm):

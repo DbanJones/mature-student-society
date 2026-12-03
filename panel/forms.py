@@ -1,13 +1,14 @@
 """Forms for the society admin panel."""
 
 from django import forms
+from django.db import models
 from django.conf import settings
-from django.core import validators
 from django.urls import reverse_lazy
 from django.utils.text import slugify
 
 from accounts.forms import clean_mobile_number
-from accounts.models import User
+from accounts.models import Flair, User
+from core import ball, emailbody, navlinks
 from core.models import (
     BUILTIN_TABS,
     VISIBILITY_CHOICES,
@@ -19,7 +20,7 @@ from core.models import (
     TermsVersion,
 )
 from core.richtext import richtext_problem
-from events.models import Category
+from events.models import Category, DraftEvent
 from faq.models import ContactNode, DepartmentContact
 
 
@@ -43,48 +44,56 @@ class MemberEditForm(forms.ModelForm):
 
 
 class MailerForm(forms.Form):
-    """The editable What's On draft: recipient, subject and plain-text body."""
+    """The editable What's On draft: the subject and the body, in Markdown.
+    It always goes to everyone: the website's members and the mailing list,
+    each person once (services.mailer_recipients("both"))."""
 
-    audience = forms.ChoiceField(
-        label="To", widget=forms.RadioSelect, initial="members",
-        choices=[
-            ("members", "Website members"),
-            ("old", "The old mailing list, everyone still on it"),
-            ("old_new", "The old mailing list, only those not yet on the website"),
-            ("both", "Both: website members and the old list, each person once"),
-            ("address", "One address: the society's mailing list, or a check"),
-        ],  # the view adds today's counts to the labels
-    )
-    recipient = forms.CharField(required=False, label="Address", help_text="Only for “One address”.")
     subject = forms.CharField(max_length=200)
     body = forms.CharField(
         strip=False,
-        widget=forms.Textarea(
-            attrs={"class": "mailer-body", "rows": 24, "spellcheck": "false"}
-        ),
+        widget=forms.Textarea(attrs={
+            "class": "mailer-body", "rows": 24, "spellcheck": "false",
+            "data-editor": reverse_lazy("panel:mailer_preview"),
+            "data-editor-frame": "subject",
+            "data-editor-tools": "Bold,Italic,Heading,List,Quote,Link",
+        }),
+        help_text="Links show as words, so Outlook can't garble them: use the Link button. "
+                  "A link on a line of its own becomes a button. Or paste a complete HTML email "
+                  "(starting &lt;!DOCTYPE html&gt; or &lt;html&gt;) and it is sent in your own design.",
     )
     instructions = forms.CharField(
         required=False, label="Instructions for the AI", max_length=1000,
         widget=forms.Textarea(attrs={"rows": 3}),
         help_text="Optional, for “Draft with AI”: how to shape this issue, e.g. “short and punchy, "
-                  "lead with the Winter Ball, warm sign-off from the committee”. The facts and "
+                  "lead with the Bridgemas Formal, warm sign-off from the committee”. The facts and "
                   "links stay as they are whatever you ask.",
     )
 
-    def clean(self):
-        data = super().clean()
-        recipient = (data.get("recipient") or "").strip()
-        if data.get("audience") != "address":
-            data["recipient"] = recipient  # kept for the form, never used
-        elif not recipient:
-            self.add_error("recipient", "Give the address to send to.")
-        else:
-            try:
-                validators.validate_email(recipient)
-            except forms.ValidationError:
-                self.add_error("recipient", "That isn't an email address.")
-            data["recipient"] = recipient
-        return data
+    ai_html = forms.BooleanField(
+        required=False, label="Have the AI design it as an HTML email",
+        help_text="For “Draft with AI”: it writes a complete designed email (colours, panels, buttons) "
+                  "from your draft, which you can then edit or ask it to change. Without the tick it "
+                  "keeps the standard layout. An email that is already HTML stays HTML.",
+    )
+
+    def clean_body(self):
+        body = self.cleaned_data["body"]
+        problem = emailbody.body_problem(body)
+        if problem:
+            raise forms.ValidationError(f"This can't be sent: {problem}.")
+        if emailbody.is_own_html(body):
+            if not emailbody.own_html_parts(body)[0].strip():
+                raise forms.ValidationError("There are no words in this HTML to send.")
+            return body
+        try:
+            text, _html = emailbody.render_parts(body)
+        except Exception:
+            raise forms.ValidationError(
+                "This can't be made into an email. A list inside a list inside a list, many times over, is the usual cause."
+            )
+        if not text.strip():
+            raise forms.ValidationError("There is nothing to send yet.")
+        return body
 
 
 class TagAdminForm(forms.ModelForm):
@@ -272,7 +281,7 @@ class TabVisibilityForm(forms.Form):
         self.tabs = BUILTIN_TABS
         for key, label, _default in BUILTIN_TABS:
             self.fields[f"tab_{key}"] = forms.ChoiceField(
-                label=label, choices=VISIBILITY_CHOICES,
+                label=navlinks.title_for(key, label, config), choices=VISIBILITY_CHOICES,
                 initial=config.tab_visibility_for(key) if config else "public",
             )
 
@@ -282,6 +291,58 @@ class TabVisibilityForm(forms.Form):
             for key, _label, _default in BUILTIN_TABS
         }
         config.save()
+
+
+class NavLabelsForm(forms.Form):
+    """One box per built-in menu link (core/navlinks.py); stored on
+    SiteConfig.nav_labels. An empty box, or the built-in name typed back
+    in, means "use the built-in name" and nothing is stored for it."""
+
+    def __init__(self, *args, config=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        for key, default, where in navlinks.NAV_LINKS:
+            self.fields[f"label_{key}"] = forms.CharField(
+                label=default, required=False, max_length=navlinks.LABEL_MAX,
+                initial=navlinks.custom(key, config) if config else "",
+                help_text=where,
+                widget=forms.TextInput(attrs={"placeholder": default}),
+            )
+
+    def apply(self, config):
+        """Save the names; returns the links whose name changed, as
+        (built-in name, new name) pairs."""
+        before = navlinks.labels(config)
+        stored = {}
+        for key, default, _where in navlinks.NAV_LINKS:
+            name = navlinks.clean(self.cleaned_data.get(f"label_{key}"))
+            if name and name != default:
+                stored[key] = name
+        config.nav_labels = stored
+        config.save(update_fields=["nav_labels"])
+        after = navlinks.labels(config)
+        return [
+            (default, after[key])
+            for key, default, _where in navlinks.NAV_LINKS if after[key] != before[key]
+        ]
+
+
+class BallEventForm(forms.Form):
+    """Which calendar event the Bridgemas Formal page shows."""
+
+    def __init__(self, *args, config=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Built here, not on the class: the list depends on the time now.
+        self.fields["event"] = forms.ModelChoiceField(
+            label=f"{navlinks.label('ball', config)} event",
+            queryset=ball.candidates(),
+            required=False,
+            empty_label="Find it for me",
+            initial=config.ball_event_id if config else None,
+        )
+
+    def apply(self, config):
+        config.ball_event = self.cleaned_data["event"]
+        config.save(update_fields=["ball_event"])
 
 
 class DepartmentContactForm(forms.ModelForm):
@@ -386,6 +447,171 @@ class BannerForm(forms.Form):
         widget=forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
         help_text="Leave blank to show it until you clear the text.",
     )
+
+
+class PasswordHelpForm(forms.Form):
+    """Where an admin sends a member a link to set a new password. The
+    address may differ from the one on file (they wrote from another): it
+    then becomes their address, so it must not be another account's."""
+
+    email = forms.EmailField(label="Send the link to", max_length=254)
+
+    def __init__(self, *args, member=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.member = member
+
+    def clean_email(self):
+        email = self.cleaned_data["email"].strip()
+        if email.lower() == (self.member.email or "").strip().lower():
+            return self.member.email or email
+        other = (
+            User.objects.filter(models.Q(email__iexact=email) | models.Q(username__iexact=email))
+            .exclude(pk=self.member.pk).first()
+        )
+        if other:
+            self.other = other
+            raise forms.ValidationError(
+                f"Another account, {other.get_full_name() or other.username}, already uses {email}. "
+                "If it is the same person, they have two accounts: open that one instead."
+            )
+        return email
+
+
+FLAIR_EMOJI = ["🏆", "⭐", "🎉", "🦁", "🍽️", "📚", "🎭", "🎶", "🏃", "🌱", "💡", "🤝", "❤️", "🧭", "🎓", "☕"]
+
+
+class FlairForm(forms.ModelForm):
+    """Make or change a flair."""
+
+    class Meta:
+        model = Flair
+        fields = ["emoji", "name", "colour", "description"]
+        labels = {"emoji": "Emoji", "name": "Name", "colour": "Colour", "description": "What it's for"}
+        error_messages = {
+            "emoji": {"required": "Pick an emoji: it is what people see first."},
+            "name": {"required": "Give the flair a name."},
+        }
+        widgets = {
+            "emoji": forms.TextInput(attrs={"class": "flair-emoji-input", "autocomplete": "off"}),
+            "name": forms.TextInput(attrs={"placeholder": "e.g. Supper Club regular", "maxlength": 40}),
+            "colour": forms.RadioSelect(attrs={"class": "flair-colours"}),
+            "description": forms.TextInput(attrs={"placeholder": "e.g. Came to ten Supper Clubs", "maxlength": 160}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # A browser counts an emoji in UTF-16 units, so its maxlength would cut
+        # a family or a flag short; the server's count (in characters) decides.
+        self.fields["emoji"].widget.attrs.pop("maxlength", None)
+
+    def clean_emoji(self):
+        emoji = "".join(self.cleaned_data.get("emoji", "").split())
+        if not emoji:
+            raise forms.ValidationError("Pick an emoji: it is what people see first.")
+        return emoji
+
+    def clean_name(self):
+        name = " ".join(self.cleaned_data.get("name", "").split())
+        clash = Flair.objects.filter(name__iexact=name).exclude(pk=self.instance.pk).first()
+        if clash:
+            raise forms.ValidationError(f"There is already a flair called {clash.name}.")
+        return name
+
+    def clean_description(self):
+        return " ".join(self.cleaned_data.get("description", "").split())
+
+
+class EventImportForm(forms.Form):
+    """A spreadsheet of events to read into drafts (events/importing.py)."""
+
+    file = forms.FileField(
+        label="Spreadsheet", help_text="An Excel workbook (.xlsx) or a CSV file. Only its first sheet is read.",
+        widget=forms.ClearableFileInput(attrs={"accept": ".xlsx,.csv,.tsv,.txt"}),
+    )
+    category = forms.ModelChoiceField(
+        queryset=Category.objects.exclude(slug="formal-exchange"), required=False,
+        label="Tag for rows without one", empty_label="None: I'll choose for each",
+    )
+    members_only = forms.BooleanField(
+        required=False, label="Members only, unless the sheet says otherwise",
+        help_text="Hidden from the public calendar.",
+    )
+    official = forms.BooleanField(
+        required=False, initial=True, label="Official events for their tag, unless the sheet says otherwise",
+        help_text="Committee events usually are: they rank above members' own events.",
+    )
+
+    def clean_file(self):
+        upload = self.cleaned_data["file"]
+        name = upload.name.lower()
+        if not name.endswith((".xlsx", ".csv", ".tsv", ".txt")):
+            raise forms.ValidationError("Upload an Excel workbook (.xlsx) or a CSV file.")
+        return upload
+
+
+class DraftEventForm(forms.ModelForm):
+    """Fixing one imported row before it goes on the calendar."""
+
+    class Meta:
+        model = DraftEvent
+        fields = ["title", "category", "start", "end", "location", "description", "capacity",
+                  "members_only", "is_official", "host"]
+        labels = {
+            "category": "Tag", "start": "Starts", "end": "Ends", "members_only": "Members only",
+            "is_official": "Official event for its tag", "host": "Who's running it",
+        }
+        help_texts = {
+            "end": "Leave empty for two hours after the start.",
+            "members_only": "Hidden from the public calendar.",
+            "host": "Empty means whoever adds it to the calendar.",
+            "capacity": "Leave empty for no limit.",
+        }
+        widgets = {
+            "start": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
+            "end": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
+            "description": forms.Textarea(attrs={"rows": 5, "data-editor": reverse_lazy("core:preview")}),
+            "capacity": forms.NumberInput(attrs={"min": 1}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in ("title", "category", "start"):
+            self.fields[name].required = True
+        self.fields["category"].queryset = Category.objects.exclude(slug="formal-exchange")
+        self.fields["category"].empty_label = "Choose a tag"
+        self.fields["host"].queryset = User.objects.filter(is_banned=False, is_active=True).order_by(
+            "first_name", "last_name")
+        self.fields["host"].empty_label = "Whoever adds it to the calendar"
+        for name in ("start", "end"):
+            self.fields[name].input_formats = ["%Y-%m-%dT%H:%M"]
+
+    def clean_title(self):
+        return " ".join(self.cleaned_data["title"].split())
+
+    def clean_description(self):
+        description = self.cleaned_data.get("description", "")
+        problem = richtext_problem(description)
+        if problem:
+            raise forms.ValidationError(f"This description can't be shown: {problem}.")
+        return description
+
+    def clean(self):
+        cleaned = super().clean()
+        start, end = cleaned.get("start"), cleaned.get("end")
+        if start and end and end <= start:
+            self.add_error("end", "The end must be after the start.")
+        return cleaned
+
+    def save(self, commit=True):
+        draft = super().save(commit=False)
+        # Fixed by hand: what the sheet said no longer applies, and every
+        # field filled in here counts as given (for overwriting an event).
+        draft.issues, draft.remarks = {}, []
+        draft.given = [name for name in self.Meta.fields
+                       if name in ("members_only", "is_official") or self.cleaned_data.get(name) not in (None, "")]
+        if commit:
+            draft.save()
+        return draft
 
 
 class TermDatesForm(forms.Form):

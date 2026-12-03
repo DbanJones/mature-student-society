@@ -1,0 +1,27 @@
+{% extends "panel/base_panel.html" %}
+
+{% block title %}Edit {{ flair.name }}{% endblock %}
+
+{% block panel_content %}
+<div class="page-head">
+  <div>
+    <p class="small" style="margin-bottom:.4rem"><a href="{% url 'panel:flairs' %}#flair-{{ flair.pk }}">&larr; Flairs</a></p>
+    <h1>Edit a flair</h1>
+    <p class="muted">Changes show at once on the profile of everyone who has it ({{ holders }} member{{ holders|pluralize }}).</p>
+  </div>
+</div>
+
+<div class="card flair-new" style="max-width: 36rem;">
+  <form method="post">
+    {% csrf_token %}
+    {% include "panel/_flair_fields.html" %}
+    <button type="submit" class="btn btn-accent">Save</button>
+    <a class="btn btn-ghost" href="{% url 'panel:flairs' %}#flair-{{ flair.pk }}">Cancel</a>
+  </form>
+</div>
+
+<form method="post" action="{% url 'panel:flair_delete' flair.pk %}" data-confirm="Delete the {{ flair.name }} flair{% if holders %} and take it from {{ holders }} member{{ holders|pluralize }}{% endif %}? This can't be undone.">
+  {% csrf_token %}
+  <p class="small" style="margin-top:1rem"><button type="submit" class="linklike" style="color:var(--danger)">Delete this flair</button></p>
+</form>
+{% endblock %}

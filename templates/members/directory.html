@@ -31,7 +31,7 @@
           {% endif %}
         </span>
         <span class="member-card-body">
-          <strong>{{ member.get_full_name|default:member.username }}</strong>
+          <strong>{{ member.get_full_name|default:member.username }}{% if member.shown_flairs %} <span class="flair-mini" title="{% for award in member.shown_flairs %}{{ award.flair.name }}{% if not forloop.last %}, {% endif %}{% endfor %}">{% for award in member.shown_flairs|slice:":4" %}<span aria-hidden="true">{{ award.flair.emoji }}</span>{% endfor %}<span class="visually-hidden">Flairs: {% for award in member.shown_flairs %}{{ award.flair.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></span>{% endif %}</strong>
           <span class="muted small">
             {% if member.college %}{{ member.get_college_display }}{% endif %}
             {% if member.course %}{% if member.college %} · {% endif %}{{ member.course }}{% endif %}

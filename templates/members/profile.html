@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static event_links %}
 
 {% block title %}{{ member.get_full_name|default:member.username }}{% endblock %}
 
@@ -24,6 +24,11 @@
       {% if member.college %}{{ member.get_college_display }}{% endif %}
       {% if member.course %}{% if member.college %} · {% endif %}{{ member.course }}{% endif %}
     </p>
+    {% if member.shown_flairs %}
+      <ul class="flairs" aria-label="Flairs">
+        {% for award in member.shown_flairs %}<li>{% include "members/_flair.html" with flair=award.flair %}</li>{% endfor %}
+      </ul>
+    {% endif %}
     {% if tags_owned %}
       <p class="small" style="margin:.4rem 0 0">
         Runs:
@@ -109,7 +114,37 @@
         <div class="stat-tile"><div class="stat-num">{{ attended_count }}</div><div class="stat-label">events attended</div></div>
         <div class="stat-tile"><div class="stat-num">{{ hosted_count }}</div><div class="stat-label">events hosted</div></div>
       </div>
+      {% if flair_notes %}
+        <ul class="flair-notes">
+          {% for award in flair_notes %}
+            <li>{% include "members/_flair.html" with flair=award.flair %} <span class="small">{% if award.note %}{{ award.note }}{% else %}{{ award.flair.description }}{% endif %}</span></li>
+          {% endfor %}
+        </ul>
+      {% endif %}
     </div>
+
+    {% if my_awards %}
+      <div class="card" id="my-flairs">
+        <h2>Your flairs</h2>
+        <p class="small muted">Given to you by the committee. Hide any you'd rather not show: only you and the committee will see it.</p>
+        <ul class="flair-own">
+          {% for award in my_awards %}
+            <li{% if award.hidden %} class="is-hidden"{% endif %}>
+              {% include "members/_flair.html" with flair=award.flair %}
+              {% if award.hidden %}<span class="small muted">hidden</span>{% endif %}
+              <form method="post" action="{% url 'accounts:flair_visibility' award.pk %}">
+                {% csrf_token %}
+                {% if award.hidden %}
+                  <button type="submit" name="show" value="1" class="btn btn-ghost btn-small">Show it</button>
+                {% else %}
+                  <button type="submit" name="show" value="0" class="btn btn-ghost btn-small">Hide it</button>
+                {% endif %}
+              </form>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
 
     <div class="card">
       <h2>Hosting next</h2>
@@ -122,7 +157,7 @@
                 <span class="up-mon">{{ event.start|date:"M" }}</span>
               </span>
               <span class="up-main">
-                <a class="up-title" href="{{ event.get_absolute_url }}">{{ event.title }}</a>
+                <a class="up-title" href="{% event_url event %}">{{ event.title }}</a>
                 <span class="up-meta">{{ event.start|date:"D j M, H:i" }}</span>
               </span>
             </li>

@@ -54,3 +54,6 @@
   border-radius: var(--radius-small); padding: .7rem .9rem; margin: 1rem 0;
 }
 .wa-link-box code { background: none; word-break: break-all; }
+
+/* Log in: the button with "Forgotten your password?" beside it. */
+.login-submit { display: flex; gap: .4rem 1rem; align-items: center; flex-wrap: wrap; margin: 0; }

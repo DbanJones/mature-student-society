@@ -1,0 +1,60 @@
+{% extends "panel/base_panel.html" %}
+{% load static %}
+
+{% block title %}History: {{ meeting.title }}{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/minutes.css' %}">{% endblock %}
+
+{% block panel_content %}
+<div class="page-head">
+  <div>
+    <p class="small" style="margin-bottom:.4rem"><a href="{{ meeting.get_absolute_url }}">&larr; {{ meeting.title }}</a></p>
+    <h1>History</h1>
+    <p class="muted">Who changed what, newest first. A run of typing in one box by one person is a single entry.</p>
+  </div>
+</div>
+
+{% if editors|length > 1 %}
+  <p class="mm-chips">
+    <a class="mm-chip{% if not who %} active{% endif %}" href="?">Everyone</a>
+    {% for name in editors %}{% if name %}<a class="mm-chip{% if who == name %} active{% endif %}" href="?who={{ name|urlencode }}">{{ name }}</a>{% endif %}{% endfor %}
+  </p>
+{% endif %}
+
+{% if page.object_list %}
+  <ol class="mm-history">
+    {% for change in page %}
+      <li class="card">
+        <p class="mm-history-head">
+          <strong>{{ change.user_name|default:"Someone" }}</strong>
+          <span>{{ change.what|lower }}{% if change.item_title %} &middot; <em>{% if change.item_id %}<a href="{{ meeting.get_absolute_url }}#item-{{ change.item_id }}">{{ change.item_title }}</a>{% else %}{{ change.item_title }}{% endif %}</em>{% endif %}</span>
+          {% if change.confidential %}<span class="badge badge-danger">🔒 Confidential</span>{% endif %}
+          <span class="small muted mm-history-when">{{ change.at|date:"D j M Y, H:i" }}</span>
+        </p>
+        {% if change.is_text %}
+          {% if change.diff %}
+            <details>
+              <summary class="small">Show the words</summary>
+              <div class="mm-diff">
+                {% for kind, line in change.diff %}<div class="mm-diff-{{ kind }}"><span aria-hidden="true">{% if kind == 'ins' %}+{% else %}−{% endif %}</span> {{ line|default:" " }}</div>{% endfor %}
+              </div>
+            </details>
+          {% elif change.formatting_only %}
+            <p class="small muted mm-history-values">The words are the same: only the formatting changed.</p>
+          {% endif %}
+        {% elif change.before or change.after %}
+          <p class="small mm-history-values">{% if change.before %}<span class="mm-diff-del">{{ change.before }}</span>{% endif %}{% if change.before and change.after %} &rarr; {% endif %}{% if change.after %}<span class="mm-diff-ins">{{ change.after }}</span>{% endif %}</p>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ol>
+  {% if page.has_other_pages %}
+    <p class="small">
+      {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}{% if who %}&amp;who={{ who|urlencode }}{% endif %}">&larr; Newer</a>{% endif %}
+      Page {{ page.number }} of {{ page.paginator.num_pages }}
+      {% if page.has_next %}<a href="?page={{ page.next_page_number }}{% if who %}&amp;who={{ who|urlencode }}{% endif %}">Older &rarr;</a>{% endif %}
+    </p>
+  {% endif %}
+{% else %}
+  <div class="empty">Nothing has been changed yet.</div>
+{% endif %}
+{% endblock %}

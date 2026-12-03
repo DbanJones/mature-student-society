@@ -1,0 +1,37 @@
+{# One action. fixed: no remove button (the action's meeting is locked, or is not the one on screen). show_meeting: say which meeting it came from. #}
+<li class="mm-action{% if action.status != 'open' %} mm-action-closed{% endif %}">
+  <form method="post" action="{% url 'minutes:action_done' action.pk %}" class="mm-inline">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    {% if action.status == 'open' %}
+      <button class="mm-tick" name="status" value="done" aria-label="Mark done: {{ action.text }}" title="Mark done">☐</button>
+    {% else %}
+      <button class="mm-tick" name="status" value="open" aria-label="Reopen: {{ action.text }}" title="Reopen">{% if action.status == 'done' %}☑{% else %}✕{% endif %}</button>
+    {% endif %}
+  </form>
+  <span class="mm-action-text">
+    {{ action.text }}
+    <span class="small muted">
+      &middot; {% if action.owner_name %}<strong>{{ action.owner_name }}</strong>{% if not action.owner_id %} (no account){% endif %}{% else %}nobody yet{% endif %}
+      {% if action.due %}&middot; by {{ action.due|date:"j M Y" }}{% endif %}
+      {% if action.is_overdue %}<span class="badge badge-danger">Overdue</span>{% endif %}
+      {% if action.status == 'dropped' %}<span class="badge">Dropped</span>{% endif %}
+      {% if action.done_note %}&middot; {{ action.done_note }}{% endif %}
+      {% if show_meeting %}&middot; <a href="{{ action.meeting.get_absolute_url }}{% if action.item_id %}#item-{{ action.item_id }}{% endif %}">{{ action.meeting.title }}, {{ action.meeting.start|date:"j M Y" }}</a>{% endif %}
+    </span>
+  </span>
+  {% if action.status == 'open' and user.is_portal_admin %}
+    <form method="post" action="{% url 'minutes:action_done' action.pk %}" class="mm-inline">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button class="linklike small" name="status" value="dropped" title="No longer needed">Drop</button>
+    </form>
+  {% endif %}
+  {% if not fixed %}
+    <form method="post" action="{% url 'minutes:action_delete' action.pk %}" class="mm-inline" data-confirm="Remove this action from the record?">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button class="linklike small mm-danger">Remove</button>
+    </form>
+  {% endif %}
+</li>

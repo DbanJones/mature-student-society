@@ -1,0 +1,66 @@
+{% extends "panel/base_panel.html" %}
+
+{% block title %}Flairs{% endblock %}
+
+{% block panel_content %}
+<div class="page-head">
+  <div>
+    <h1>Flairs</h1>
+    <p class="muted">
+      Little badges for members' profiles: make one, then give it to people. They get a
+      notification, and it shows on their profile and in the members directory.
+      A member can hide a flair they'd rather not show.
+    </p>
+  </div>
+</div>
+
+<datalist id="people">{% for label in people %}<option value="{{ label }}">{% endfor %}</datalist>
+
+<div class="flair-layout">
+  <div class="flair-catalogue">
+    {% for flair in flairs %}
+      <div class="card flair-card" id="flair-{{ flair.pk }}">
+        <div class="flair-card-head">
+          {% include "members/_flair.html" %}
+          <span class="small muted">{{ flair.holders }} member{{ flair.holders|pluralize }}</span>
+          <a class="small" href="{% url 'panel:flair_edit' flair.pk %}">Edit</a>
+        </div>
+        {% if flair.description %}<p class="small muted" style="margin:.4rem 0 0">{{ flair.description }}</p>{% endif %}
+        {% if flair.awards.all %}
+          <ul class="flair-holders">
+            {% for award in flair.awards.all %}
+              <li>
+                <a href="{% url 'panel:member_edit' award.member.pk %}">{{ award.member.get_full_name|default:award.member.username }}</a>{% if award.hidden %} <span class="small muted">(hidden)</span>{% endif %}
+                <form method="post" action="{% url 'panel:flair_take' award.pk %}" class="inline-form">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{% url 'panel:flairs' %}#flair-{{ flair.pk }}">
+                  <button type="submit" class="flair-take" aria-label="Take {{ flair.name }} from {{ award.member.get_full_name|default:award.member.username }}" title="Take back" data-confirm="Take the {{ flair.name }} flair from {{ award.member.get_full_name|default:award.member.username }}?">×</button>
+                </form>
+              </li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+        <form method="post" action="{% url 'panel:flair_give' %}" class="flair-give">
+          {% csrf_token %}
+          <input type="hidden" name="flair" value="{{ flair.pk }}">
+          <input type="hidden" name="next" value="{% url 'panel:flairs' %}#flair-{{ flair.pk }}">
+          <input type="text" name="member_text" list="people" autocomplete="off" placeholder="Give to: start typing a name" aria-label="Give {{ flair.name }} to" required>
+          <input type="text" name="note" maxlength="160" placeholder="Why (optional)" aria-label="Why they have it">
+          <button type="submit" class="btn btn-small">Give</button>
+        </form>
+      </div>
+    {% empty %}
+      <div class="empty">No flairs yet. Make the first one: it only takes an emoji and a name.</div>
+    {% endfor %}
+  </div>
+
+  <div class="card flair-new" id="new">
+    <h2>New flair</h2>
+    <form method="post">
+      {% csrf_token %}
+      {% include "panel/_flair_fields.html" %}
+      <button type="submit" class="btn btn-accent">Make the flair</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

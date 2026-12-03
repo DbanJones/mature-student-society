@@ -142,6 +142,8 @@ class User(AbstractUser):
 
     # Personal calendar feed: the secret in /me/calendar.ics?token=…
     calendar_token = models.CharField(max_length=48, blank=True, db_index=True)
+    # The member's own invitation link and QR code (accounts/invites.py).
+    invite_code = models.CharField(max_length=24, blank=True, db_index=True)
 
     # One-time WhatsApp invite (requirement: approval grants a single view of
     # the group link; afterwards access must be re-requested from an admin).
@@ -241,6 +243,18 @@ class User(AbstractUser):
             self.save(update_fields=["terms_accepted_version", "terms_accepted_at"])
         return acceptance
 
+    def get_invite_code(self):
+        """The code in this member's personal invitation link, made on first use."""
+        if not self.invite_code:
+            import secrets
+
+            code = secrets.token_urlsafe(9)
+            while type(self).objects.filter(invite_code=code).exists():
+                code = secrets.token_urlsafe(9)
+            self.invite_code = code
+            self.save(update_fields=["invite_code"])
+        return self.invite_code
+
     def get_calendar_token(self):
         if not self.calendar_token:
             self.reset_calendar_token()
@@ -330,6 +344,11 @@ class WaitlistRequest(models.Model):
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
         related_name="waitlist_request",
     )
+    # Set when the applicant arrived through a member's invitation link.
+    invitation = models.ForeignKey(
+        "accounts.Invitation", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="waitlist_requests",
+    )
 
     class Meta:
         ordering = ["created_at"]
@@ -365,3 +384,101 @@ class WhatsAppAccessRequest(models.Model):
 
     def __str__(self):
         return f"WhatsApp access: {self.user} [{self.status}]"
+
+
+class Invitation(models.Model):
+    """One member inviting one person, by email, to join the society.
+
+    The emailed link carries ``token``. When the person joins (through
+    Raven or an approved waitlist request) ``joined_user`` is filled in,
+    which is what the admin panel counts to see who brings in the most
+    new members. A new member is credited to one invitation only.
+    """
+
+    inviter = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="invitations",
+    )
+    email = models.EmailField()
+    token = models.CharField(max_length=48, unique=True)
+    # True when the person came through the member's own link or QR code,
+    # so no email was sent to them.
+    by_link = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    joined_user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="invitation_used",
+    )
+    joined_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["inviter", "email"], name="one_invitation_per_inviter_and_address"),
+        ]
+
+    def __str__(self):
+        return f"{self.inviter} invited {self.email}"
+
+
+class Flair(models.Model):
+    """A little badge the committee gives members to show on their profile:
+    "Supper Club regular", "Founding member", "Quiz champion".
+
+    Admins make flairs on Admin -> People -> Flairs and give them from there
+    or from a member's page. A member can hide one they would rather not
+    show (MemberFlair.hidden), but only an admin can give or take one.
+    """
+
+    class Colour(models.TextChoices):
+        GOLD = "gold", "Gold"
+        GREEN = "green", "Green"
+        BLUE = "blue", "Blue"
+        PURPLE = "purple", "Purple"
+        PINK = "pink", "Pink"
+        RED = "red", "Red"
+        GREY = "grey", "Grey"
+
+    emoji = models.CharField(max_length=8, default="✨")
+    name = models.CharField(max_length=40, unique=True)
+    description = models.CharField(
+        max_length=160, blank=True,
+        help_text="What it is for, in a sentence. Shown when someone points at it.",
+    )
+    colour = models.CharField(max_length=8, choices=Colour.choices, default=Colour.GOLD)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return f"{self.emoji} {self.name}".strip()
+
+
+class MemberFlair(models.Model):
+    """One flair given to one member."""
+
+    member = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="flair_awards",
+    )
+    flair = models.ForeignKey(Flair, on_delete=models.CASCADE, related_name="awards")
+    note = models.CharField(
+        max_length=160, blank=True,
+        help_text="Why they have it, in a few words. Shown on their profile.",
+    )
+    given_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+    )
+    given_at = models.DateTimeField(default=timezone.now)
+    hidden = models.BooleanField(default=False, help_text="The member chose not to show it.")
+
+    class Meta:
+        ordering = ["given_at", "pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["member", "flair"], name="one_of_each_flair_per_member"),
+        ]
+
+    def __str__(self):
+        return f"{self.flair} for {self.member}"

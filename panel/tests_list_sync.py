@@ -284,11 +284,9 @@ class MailingListPageTests(TestCase):
         page = self.page()
         for path in ("privacy/subscribing", "privacy/sender", "members/list", "archive", "general", "nondigest"):
             self.assertContains(page, f'href="https://lists.srcf.net/mailman/admin/mss-members/{path}"')
-        self.assertContains(page, 'href="https://lists.srcf.net/mailman/admindb/mss-members"')
         self.assertContains(page, "https://lists.srcf.net/pipermail/mss-members/")
         self.assertContains(page, "mss-members-request@srcf.net")
         self.assertContains(page, "Confirm and approve")  # nobody joins by emailing the list
-        self.assertContains(page, "choose Approve, and Discard the rest")  # Accept releases a sender's every post
 
     def test_one_page_of_a_split_membership_list_is_refused_unless_it_s_part(self):
         page = "240 members total, 30 shown\nab123@cam.ac.uk\nef789@cam.ac.uk\n"
@@ -532,7 +530,7 @@ class MailingListPageTests(TestCase):
         page = self.page()
         self.assertContains(page, '<button type="button" class="btn btn-small" disabled>Mark them as added</button>',
                             html=True)
-        self.assertContains(page, '<details class="card ml-guide">', count=2)  # the guides start closed
+        self.assertContains(page, '<details class="card ml-guide">', count=1)  # the set-up guide starts closed
         self.client.post(reverse("panel:mailing_list_download"), {"kind": "add"})
         first = ListSync.objects.get(kind=ListSync.Kind.ADD)
         self.client.post(reverse("panel:mailing_list_download"), {"kind": "add"})

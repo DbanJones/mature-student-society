@@ -38,16 +38,25 @@ ALLOWED_TAGS = {
     "ul", "ol", "li",
     "blockquote",
     "a", "img",
-    "table", "thead", "tbody", "tr", "th", "td",
+    "table", "caption", "thead", "tbody", "tfoot", "tr", "th", "td",
 }
 
 # Per-tag attribute allow-list. href/src are validated separately for scheme.
 ALLOWED_ATTRS = {
     "a": {"href", "title"},
     "img": {"src", "alt", "title", "width", "height"},
-    "th": {"align"},
-    "td": {"align"},
+    "th": {"align", "colspan", "rowspan"},
+    "td": {"align", "colspan", "rowspan"},
 }
+# Attributes that must be a small whole number (a merged cell's span).
+SPAN_ATTRS = {"colspan", "rowspan"}
+# Tags whose contents go too, not just the tag: a script's code or a
+# stylesheet (Word pastes one) would otherwise show as words.
+SKIP_CONTENT = {"script", "style", "title", "head", "template", "noscript", "iframe", "object", "svg", "math"}
+
+# Added to every picture after its own attributes have been vetted. `class`
+# stays out of ALLOWED_ATTRS, so a class typed by a writer is still dropped.
+FORCED_ATTRS = {"img": (("class", "rich-img"), ("loading", "lazy"), ("decoding", "async"))}
 
 SAFE_URL_SCHEMES = ("http:", "https:", "mailto:")
 
@@ -64,12 +73,17 @@ def _href_is_safe(value):
 class _Sanitizer(HTMLParser):
     """Rebuilds an HTML string keeping only allow-listed tags/attributes."""
 
-    def __init__(self):
+    def __init__(self, tags=None):
         super().__init__(convert_charrefs=True)
         self.out = []
+        self.tags = ALLOWED_TAGS if tags is None else tags
+        self.skipping = 0
 
     def handle_starttag(self, tag, attrs):
-        if tag not in ALLOWED_TAGS:
+        if tag in SKIP_CONTENT:
+            self.skipping += 1
+            return
+        if self.skipping or tag not in self.tags:
             return
         allowed = ALLOWED_ATTRS.get(tag, set())
         kept = []
@@ -78,7 +92,10 @@ class _Sanitizer(HTMLParser):
                 continue
             if name in ("href", "src") and not _href_is_safe(value):
                 continue
+            if name in SPAN_ATTRS and not (str(value or "").isdigit() and 1 <= int(value) <= 50):
+                continue
             kept.append((name, value))
+        kept.extend(FORCED_ATTRS.get(tag, ()))
         rendered = "".join(
             f' {n}="{escape(v)}"' if v is not None else f" {n}"
             for n, v in kept
@@ -87,21 +104,30 @@ class _Sanitizer(HTMLParser):
 
     def handle_startendtag(self, tag, attrs):
         # Self-closing tags (<img …/>, <br/>) keep their vetted attributes.
-        self.handle_starttag(tag, attrs)
+        if tag not in SKIP_CONTENT:
+            self.handle_starttag(tag, attrs)
 
     def handle_endtag(self, tag):
-        if tag in ALLOWED_TAGS:
+        if tag in SKIP_CONTENT:
+            self.skipping = max(0, self.skipping - 1)
+            return
+        if self.skipping:
+            return
+        if tag in self.tags:
             self.out.append(f"</{tag}>")
 
     def handle_data(self, data):
-        self.out.append(escape(data))
+        if not self.skipping:
+            self.out.append(escape(data))
 
     def result(self):
         return "".join(self.out)
 
 
-def sanitize_html(html):
-    parser = _Sanitizer()
+def sanitize_html(html, tags=None):
+    """``html`` rebuilt with only the allowed tags and attributes; ``tags``
+    narrows the tag list (the committee minutes leave out pictures)."""
+    parser = _Sanitizer(tags)
     parser.feed(html)
     parser.close()
     return parser.result()

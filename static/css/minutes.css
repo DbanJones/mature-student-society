@@ -1,0 +1,171 @@
+/* Committee meetings: the agenda and minutes pages in the admin panel,
+   and the stand-alone print view (body.mm-print). */
+
+.mm-inline { display: inline-flex; gap: .4rem; align-items: center; margin: 0; }
+.mm-danger { color: var(--danger) !important; }
+
+/* The search and actions bars: the name box shares the row. */
+.filter-bar input[name="person"] { flex: 1 1 180px; width: auto; }
+
+.mm-chips { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; margin: 1rem 0; }
+.mm-chip { padding: .2rem .7rem; border: 1px solid var(--line); border-radius: 999px; font-size: .85rem; text-decoration: none; background: #fff; }
+.mm-chip.active, .mm-chip:hover { background: var(--sage-100); border-color: var(--sage); }
+
+/* Where the meeting has got to: four steps and the next thing to do. */
+.mm-stage { display: flex; gap: 1rem 1.5rem; align-items: center; flex-wrap: wrap; }
+.mm-steps { list-style: none; margin: 0; padding: 0; display: flex; gap: .3rem; flex-wrap: wrap; counter-reset: step; }
+.mm-steps li { counter-increment: step; display: inline-flex; align-items: center; gap: .4rem; padding: .25rem .8rem .25rem .3rem; border-radius: 999px; font-size: .85rem; color: var(--ink-soft); background: var(--sage-100); }
+.mm-steps li::before { content: counter(step); display: inline-grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: #fff; font-weight: 700; font-size: .75rem; }
+.mm-steps li.done::before { content: "✓"; color: var(--ok); }
+.mm-steps li.now { background: var(--pine-800); color: #fff; font-weight: 700; }
+.mm-steps li.now::before { color: var(--pine-800); }
+.mm-next { flex: 1 1 22rem; display: flex; gap: .6rem 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.mm-next p { margin: 0; flex: 1 1 16rem; font-size: .92rem; }
+
+.mm-bar { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin: 1.4rem 0 .6rem; }
+.mm-bar h2 { margin: 0; }
+.mm-end { margin-top: 1rem; }
+
+/* One agenda item: a line that opens into its editor. */
+.mm-agenda { display: grid; gap: .6rem; margin-bottom: 1rem; }
+.mm-agenda > .card + .card { margin-top: 0; }
+.mm-item > summary, .mm-arising > summary { cursor: pointer; display: flex; gap: .6rem; align-items: baseline; flex-wrap: wrap; }
+.mm-item[open] > summary { margin-bottom: .8rem; padding-bottom: .6rem; border-bottom: 1px solid var(--line); }
+.mm-num { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ink-soft); min-width: 1.5rem; }
+.mm-title { font-weight: 700; color: var(--heading); font-size: 1.05rem; }
+.mm-meta { display: inline-flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
+
+.mm-confidential { border-left: 4px solid var(--danger); }
+.mm-lock[hidden] { display: none; }  /* .badge sets a display of its own */
+.mm-more { margin: 0 0 .6rem; }
+.mm-more > summary { cursor: pointer; font-size: .875rem; color: var(--ink-soft); padding: .2rem 0; }
+.mm-more[open] > summary { margin-bottom: .5rem; }
+.mm-background { background: var(--sage-100); border-radius: 8px; padding: .5rem .8rem; margin-bottom: .7rem; }
+.mm-background .prose > :last-child { margin-bottom: 0; }
+.mm-lines { min-height: 5rem; }
+.mm-add-foot { display: flex; gap: .8rem; align-items: baseline; flex-wrap: wrap; margin: .5rem 0 0; }
+.mm-add-foot span { flex: 1 1 16rem; }
+.linklike:disabled { opacity: .35; cursor: default; text-decoration: none; }
+
+/* The @-tag suggestions (minutes.js). */
+.mm-mention { position: absolute; z-index: 50; list-style: none; margin: 0; padding: .25rem; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .14); max-width: 22rem; }
+.mm-mention li { padding: .35rem .6rem; border-radius: 6px; cursor: pointer; font-size: .95rem; }
+.mm-mention li.on, .mm-mention li:hover { background: var(--sage-100); }
+
+/* History */
+.mm-history { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.mm-history > .card + .card { margin-top: 0; }
+.mm-history .card { padding: .7rem 1rem; }
+.mm-history-head { margin: 0; display: flex; gap: .4rem; align-items: baseline; flex-wrap: wrap; }
+.mm-history-when { margin-left: auto; }
+.mm-history-values { margin: .3rem 0 0; }
+.mm-diff { margin-top: .4rem; font-size: .9rem; white-space: pre-wrap; }
+.mm-diff > div { padding: .05rem .4rem; border-radius: 3px; }
+.mm-diff-ins { background: var(--ok-soft); }
+.mm-diff-del { background: var(--danger-soft); text-decoration: line-through; text-decoration-color: rgba(0, 0, 0, .35); }
+span.mm-diff-ins, span.mm-diff-del { padding: 0 .3rem; border-radius: 3px; }
+
+/* What members read */
+.mm-doc { max-width: 46rem; margin: 0 auto; }
+.mm-doc-items { list-style: none; margin: 1.2rem 0; padding: 0; display: grid; gap: .7rem; counter-reset: item; }
+.mm-doc-items > .card + .card { margin-top: 0; }
+.mm-doc-items > li { counter-increment: item; }
+.mm-doc-items h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
+.mm-doc-items h2::before { content: counter(item) ". "; color: var(--ink-soft); }
+.mm-doc-action { margin: .4rem 0 0; font-size: .95rem; }
+.mm-published { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.mm-published > .card + .card { margin-top: 0; }
+.mm-published li { display: flex; gap: .3rem 1rem; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
+
+.mm-form p { margin: 0 0 .6rem; }
+/* Boxes start small and grow with what is typed (minutes.js), so a whole
+   agenda fits on a screen or two. */
+.mm-form textarea { width: 100%; resize: vertical; min-height: 2.6rem; }
+.mm-form textarea[name$="-minutes"] { min-height: 6rem; }
+.mm-line { display: flex; gap: .6rem; flex-wrap: wrap; }
+.mm-line > p { flex: 1 1 9rem; min-width: 0; }
+.mm-line > .mm-grow { flex: 3 1 16rem; }
+.mm-line > .mm-narrow { flex: 0 1 7rem; }
+.mm-foot { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; }
+.mm-save-status { margin-left: auto; min-height: 1.2em; }
+.mm-save-status.bad { color: var(--danger); font-weight: 600; }
+
+.mm-read h3 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-soft); margin: .6rem 0 .2rem; }
+.mm-decision { border-left: 3px solid var(--ok); padding-left: .7rem; }
+
+/* Actions */
+.mm-item-actions { margin-top: .8rem; padding-top: .6rem; border-top: 1px dashed var(--line); }
+.mm-actions { list-style: none; margin: 0 0 .6rem; padding: 0; display: grid; gap: .3rem; }
+.mm-action { display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; }
+.mm-action-text { flex: 1 1 14rem; min-width: 0; }
+.mm-action-closed .mm-action-text { color: var(--ink-soft); text-decoration: line-through; text-decoration-color: var(--line); }
+.mm-tick { background: none; border: 0; padding: 0 .1rem; font-size: 1.2rem; line-height: 1; cursor: pointer; color: var(--pine-800); }
+.mm-add-action { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
+.mm-add-action input[name="text"] { flex: 3 1 14rem; width: auto; }
+.mm-add-action input[type="date"] { flex: 0 1 9.5rem; width: auto; }
+.mm-tools { display: flex; gap: .4rem 1.1rem; align-items: center; flex-wrap: wrap; margin-top: .7rem; }
+.mm-tools .mm-inline { gap: 1.1rem; }
+.mm-tools > :last-child { margin-left: auto; }
+
+.mm-present { border: 1px solid var(--line); border-radius: 8px; padding: .6rem .8rem; margin: 0 0 1rem; }
+.mm-present legend { font-weight: 600; font-size: .9rem; padding: 0 .3rem; }
+.mm-present label { display: inline-flex; gap: .35rem; align-items: center; font-weight: 400; margin-right: 1rem; }
+.mm-present input { width: auto; }
+.mm-present ul, .mm-present div { list-style: none; margin: 0; padding: 0; }
+
+/* Search results */
+.mm-results { list-style: none; margin: 0; padding: 0; display: grid; gap: .7rem; }
+.mm-snippet { margin: .15rem 0 0; font-size: .92rem; }
+.mm-results mark, .mm-snippet mark { background: var(--gold-soft, #fdeeba); padding: 0 .1em; border-radius: 2px; }
+
+/* Print view: a plain document, no site furniture. */
+body.mm-print { font-family: Georgia, "Times New Roman", serif; color: #111; background: #fff; max-width: 46rem; margin: 2rem auto; padding: 0 1.2rem; line-height: 1.5; }
+.mm-print h1 { font-size: 1.5rem; margin: 0 0 .3rem; }
+.mm-print h2 { font-size: 1.1rem; margin: 1.2rem 0 .3rem; }
+.mm-print-kicker { text-transform: uppercase; letter-spacing: .08em; font-size: .8rem; margin: 0; color: #555; }
+.mm-print-tools { font-family: system-ui, sans-serif; font-size: .85rem; padding: .5rem .7rem; background: #f3f3f3; border-radius: 6px; }
+.mm-print-items { padding-left: 1.4rem; }
+.mm-print-items > li::marker { font-weight: 700; }
+.mm-print-meta { font-weight: 400; font-size: .9rem; color: #555; margin-left: .6rem; }
+.mm-print-decision { border-left: 3px solid #111; padding-left: .7rem; margin: .4rem 0; }
+.mm-print-decision p { display: inline; }
+.mm-print-action { margin: .3rem 0; }
+.mm-print-lock { font-family: system-ui, sans-serif; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; border: 1px solid #111; border-radius: 3px; padding: 0 .3rem; margin-left: .5rem; vertical-align: middle; }
+.mm-print table { border-collapse: collapse; width: 100%; font-size: .95rem; }
+.mm-print th, .mm-print td { border: 1px solid #999; padding: .3rem .5rem; text-align: left; vertical-align: top; }
+@media print {
+  .mm-print-tools { display: none; }
+  body.mm-print { margin: 0; max-width: none; }
+  .mm-print-items > li { break-inside: avoid; }
+}
+
+/* Tables in agendas and minutes, on screen. A wide one scrolls inside its box. */
+.mm-read .prose, .mm-background .prose, .mm-doc .prose, .rich-area { overflow-x: auto; }
+.prose table, .rich-area table { border-collapse: collapse; margin: .6rem 0; font-size: .92rem; min-width: 50%; }
+.prose th, .prose td, .rich-area th, .rich-area td { border: 1px solid var(--line); padding: .35rem .6rem; vertical-align: top; text-align: left; }
+.prose th, .rich-area th { background: var(--sage-100); font-weight: 650; }
+.prose caption { caption-side: top; text-align: left; font-weight: 650; padding-bottom: .3rem; }
+
+/* The formatted-text editor (rich-editor.js) */
+.rich { border: 1px solid var(--line); border-radius: var(--radius-small); background: var(--field-bg); }
+.rich:focus-within { border-color: var(--sage-dark); box-shadow: 0 0 0 3px rgba(46, 107, 82, .15); }
+.rich-bar { display: flex; flex-wrap: wrap; gap: .2rem; padding: .3rem; border-bottom: 1px solid var(--line); background: var(--sage-100); border-radius: var(--radius-small) var(--radius-small) 0 0; }
+.rich-btn { border: 1px solid transparent; background: none; border-radius: 6px; padding: .2rem .5rem; font-size: .8rem; font-weight: 600; color: var(--ink); cursor: pointer; line-height: 1.4; }
+.rich-btn:hover:not(:disabled) { background: var(--card); border-color: var(--line); }
+.rich-btn:disabled { opacity: .4; cursor: default; }
+.rich-btn[hidden] { display: none; }
+.rich-b { font-weight: 800; }
+.rich-i { font-style: italic; font-family: Georgia, serif; }
+.rich-u { text-decoration: underline; }
+.rich-table-only { background: var(--card); border-color: var(--line); }
+.rich-source-btn { margin-left: auto; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.rich-source-btn[aria-pressed="true"] { background: var(--pine-800); color: #fff; }
+.rich-area { padding: .55rem .75rem; outline: none; line-height: 1.55; word-wrap: break-word; }
+.rich-area > :first-child { margin-top: 0; }
+.rich-area > :last-child { margin-bottom: 0; }
+.rich-area p { margin: 0 0 .55rem; }
+.rich-area h2, .rich-area h3, .rich-area h4 { margin: .6rem 0 .35rem; font-size: 1.05rem; }
+.rich-area ul, .rich-area ol { margin: 0 0 .55rem; padding-left: 1.4rem; }
+.rich-area td:focus-within, .rich-area th:focus-within { outline: 2px solid var(--sage-dark); outline-offset: -2px; }
+.rich-area.is-empty::before { content: attr(data-placeholder); color: var(--ink-soft); pointer-events: none; }
+.rich textarea.rich-html { border: 0; border-radius: 0 0 var(--radius-small) var(--radius-small); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .82rem; min-height: 8rem; }

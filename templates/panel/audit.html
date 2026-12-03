@@ -40,7 +40,7 @@
         {% for entry in page.object_list %}
           <tr>
             <td class="small muted">{{ entry.created_at|date:"D j M Y, H:i" }}</td>
-            <td>{{ entry.actor|default:"(deleted admin)" }}</td>
+            <td>{% if entry.actor %}{{ entry.actor }}{% elif entry.action|slice:":15" == "password_reset_" %}<span class="muted">Someone on the login page</span>{% else %}(deleted admin){% endif %}</td>
             <td><span class="badge">{{ entry.action }}</span></td>
             <td class="small">{{ entry.target|default:"—" }}</td>
             <td class="small muted">{{ entry.detail|default:"—" }}</td>

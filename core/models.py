@@ -15,7 +15,7 @@ VISIBILITY_CHOICES = [
 # dashboard and the admin tab itself are always available).
 BUILTIN_TABS = [
     ("supper", "Supper Club", "public"),
-    ("ball", "Winter Ball", "public"),
+    ("ball", "Bridgemas Formal", "public"),
     ("about", "About", "public"),
     ("testimonials", "Testimonials", "public"),
     ("members", "Members directory", "members"),
@@ -31,6 +31,15 @@ def visible_to(visibility, user):
     if visibility == "admins":
         return user.is_authenticated and user.is_portal_admin
     return False
+
+
+def tab_visible_to(config, key, user):
+    """Whether this viewer sees a built-in tab. Admins see everything that
+    isn't hidden, so they can check the site without logging out."""
+    visibility = config.tab_visibility_for(key)
+    if visible_to(visibility, user):
+        return True
+    return visibility != "hidden" and user.is_authenticated and user.is_portal_admin
 
 
 class SiteConfig(models.Model):
@@ -56,8 +65,8 @@ class SiteConfig(models.Model):
     contact_email = models.EmailField(default="maturesoc@cambridgesu.co.uk")
     mailing_list_address = models.EmailField(
         default="mss-members@srcf.net", blank=True,
-        help_text="The society's mailing list, which the What's On mailer can post to "
-                  "(Mailer → “One address”). The mailer also reaches members directly.",
+        help_text="The society's Mailman list, kept in step on Admin → People → Mailing list. "
+                  "The What's On mailer doesn't post to it: it reaches everyone directly.",
     )
     whatsapp_group_link = models.URLField(
         blank=True,
@@ -141,6 +150,17 @@ class SiteConfig(models.Model):
     # Which built-in nav tabs are visible to whom, keyed by tab key
     # (see BUILTIN_TABS). Managed by admins on the panel's Content tab.
     tab_visibility = models.JSONField(default=dict, blank=True)
+
+    # Admins' own names for the built-in menu links, keyed by link key
+    # (see core/navlinks.py). A link with no entry has its built-in name.
+    nav_labels = models.JSONField(default=dict, blank=True)
+
+    # The calendar event the Bridgemas Formal page shows (see core/ball.py).
+    # Empty means "find it for me". Chosen on Admin > Pages > Bridgemas Formal.
+    ball_event = models.ForeignKey(
+        "events.Event", null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="+",
+    )
 
     def tab_visibility_for(self, key):
         default = next((d for k, _, d in BUILTIN_TABS if k == key), "public")

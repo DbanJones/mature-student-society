@@ -1,4 +1,5 @@
 from django.urls import path
+from django.views.generic import RedirectView
 
 from . import views
 
@@ -8,10 +9,13 @@ urlpatterns = [
     path("", views.home, name="home"),
     path("menu/", views.menu, name="menu"),
     path("preview/", views.preview_markdown, name="preview"),
+    path("pictures/upload/", views.picture_upload, name="picture_upload"),
     path("unsubscribe/", views.unsubscribe, name="unsubscribe"),
     path("resubscribe/<str:token>/", views.resubscribe, name="resubscribe"),
     path("about/", views.about, name="about"),
-    path("winter-ball/", views.winter_ball, name="winter_ball"),
+    path("bridgemas-formal/", views.winter_ball, name="winter_ball"),
+    # The page's first address, still in old emails, posters and bookmarks.
+    path("winter-ball/", RedirectView.as_view(pattern_name="core:winter_ball", query_string=True)),
     path("wellbeing/", views.wellbeing, name="wellbeing"),
     path("community-policies/", views.policies, name="policies"),
     path("terms/", views.terms, name="terms"),

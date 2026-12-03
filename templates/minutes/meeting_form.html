@@ -1,0 +1,36 @@
+{% extends "panel/base_panel.html" %}
+{% load static %}
+
+{% block title %}Details: {{ meeting.title }}{% endblock %}
+{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/minutes.css' %}">{% endblock %}
+
+{% block panel_content %}
+<div class="page-head">
+  <div>
+    <p class="small" style="margin-bottom:.4rem"><a href="{{ meeting.get_absolute_url }}">&larr; {{ meeting.title }}</a></p>
+    <h1>Details and attendance</h1>
+  </div>
+</div>
+
+<datalist id="people">{% for label in people %}<option value="{{ label }}">{% endfor %}</datalist>
+<div class="card" style="max-width: 44rem;">
+  <form method="post">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <p>{{ form.title.label_tag }} {{ form.title }}{{ form.title.errors }}</p>
+    <p>{{ form.kind.label_tag }} {{ form.kind }}{{ form.kind.errors }}</p>
+    <p>{{ form.start.label_tag }} {{ form.start }}{{ form.start.errors }}</p>
+    <p>{{ form.location.label_tag }} {{ form.location }}<span class="helptext">{{ form.location.help_text }}</span>{{ form.location.errors }}</p>
+    <p>{{ form.chair_text.label_tag }} {{ form.chair_text }}{{ form.chair_text.errors }}</p>
+    <fieldset class="mm-present">
+      <legend>{{ form.attendees.label }}</legend>
+      {{ form.attendees }}
+      <span class="helptext">The committee's admins. Tick who was there.</span>
+      {{ form.attendees.errors }}
+    </fieldset>
+    <p>{{ form.also_present.label_tag }} {{ form.also_present }}<span class="helptext">{{ form.also_present.help_text }}</span>{{ form.also_present.errors }}</p>
+    <p>{{ form.apologies.label_tag }} {{ form.apologies }}{{ form.apologies.errors }}</p>
+    <button type="submit" class="btn btn-accent">Save details</button>
+  </form>
+</div>
+{% endblock %}
