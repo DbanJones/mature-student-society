@@ -244,7 +244,7 @@ class HistoryTests(Base):
         for words in ("A", "A b", "A b c"):
             self.save_item(self.open_item, minutes=words)
         change = Change.objects.get()
-        self.assertEqual((change.before, change.after), ("We compared two quotes.", "A b c"))
+        self.assertEqual((change.before, change.after), ("We compared two quotes.", "<p>A b c</p>"))
         self.client.force_login(self.jess)
         self.save_item(self.open_item, minutes="A b c d")
         self.assertEqual(Change.objects.count(), 2)

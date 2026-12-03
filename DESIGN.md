@@ -361,6 +361,30 @@ of members that shows flairs uses `flairs.shown(queryset)`, which fetches
 them all in one query. The colours are `.flair-<colour>` in base.css, with
 dark-mode versions.
 
+Agenda and minutes boxes hold HTML (`minutes/html.py`): `static/js/rich-editor.js`
+turns every `textarea[data-rich]` into a contenteditable editor with a toolbar
+and table tools, copies its HTML into the textarea, and cleans pastes (Excel and
+Word tables survive, styling doesn't). The server is what counts:
+`html.clean` rebuilds the HTML through `core.templatetags.md.sanitize_html`
+with the site's allow-list less pictures, and `html.render` shows it; text that
+isn't HTML is read as Markdown. `html.plain_text` gives the words for search
+snippets and history diffs. The sanitiser keeps `colspan`/`rowspan` (1 to 50)
+and drops the contents of script, style and similar tags, not just the tags.
+
+Events can be imported from a spreadsheet (`events/importing.py`, the panel's
+`import_views.py`). An `EventImport` holds one upload and a `DraftEvent` each
+event row; nothing is an `Event` until `importing.add_to_calendar`, so drafts
+never reach the calendar, feeds, search or the mailer. `importing.review` works
+out each draft's problems when shown (missing details, past starts, repeats in
+the sheet or in other uploads) and, through `calendar_matches`, the event already
+on the calendar it may duplicate (same local day, title alike by
+`title_likeness`). A duplicate waits for a choice: `overwrite` copies the fields
+the sheet filled in (`DraftEvent.given`) onto the event, with the same capacity,
+waiting-list and moved-time handling as an edit; `keep_existing` drops the row;
+`add_as_different` records `different_from` and adds it. `DraftEvent.outcome`
+records which. `panel.sheets.read_rows`
+now keeps blank rows in .xlsx files so row numbers match the sheet.
+
 The names of the built-in menu links live in `core/navlinks.py`: a key
 and a built-in name for each. Admins rename them on Admin → Content →
 Navigation, which stores only the changed names on

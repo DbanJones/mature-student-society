@@ -1,4 +1,4 @@
-{% load static md %}<!doctype html>
+{% load static md minutes_text %}<!doctype html>
 <html lang="en-gb">
 <head>
   <meta charset="utf-8">
@@ -25,10 +25,10 @@
       <li>
         <h2>{{ item.title }}{% if item.confidential %}<span class="mm-print-lock">Confidential</span>{% endif %}{% if as_agenda %}<span class="mm-print-meta">{% if item.lead_name %}{{ item.lead_name }}{% endif %}{% if item.minutes_allotted %}{% if item.lead_name %}, {% endif %}{{ item.minutes_allotted }} min{% endif %}</span>{% endif %}</h2>
         {% if as_agenda %}
-          {% if item.notes %}<div class="prose">{{ item.notes|markdown }}</div>{% endif %}
+          {% if item.notes %}<div class="prose">{{ item.notes|minutes_html }}</div>{% endif %}
         {% else %}
-          {% if item.minutes %}<div class="prose">{{ item.minutes|markdown }}</div>{% endif %}
-          {% if item.decision %}<div class="mm-print-decision"><strong>Decision:</strong> {{ item.decision|markdown }}</div>{% endif %}
+          {% if item.minutes %}<div class="prose">{{ item.minutes|minutes_html }}</div>{% endif %}
+          {% if item.decision %}<div class="mm-print-decision"><strong>Decision:</strong> {{ item.decision|minutes_html }}</div>{% endif %}
           {% for action in item.actions.all %}<p class="mm-print-action"><strong>Action{% if action.owner_name %} ({{ action.owner_name }}){% endif %}:</strong> {{ action.text }}{% if action.due %}, by {{ action.due|date:"j M Y" }}{% endif %}</p>{% endfor %}
         {% endif %}
       </li>

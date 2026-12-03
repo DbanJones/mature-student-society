@@ -20,7 +20,7 @@ from core.models import (
     TermsVersion,
 )
 from core.richtext import richtext_problem
-from events.models import Category
+from events.models import Category, DraftEvent
 from faq.models import ContactNode, DepartmentContact
 
 
@@ -519,6 +519,99 @@ class FlairForm(forms.ModelForm):
 
     def clean_description(self):
         return " ".join(self.cleaned_data.get("description", "").split())
+
+
+class EventImportForm(forms.Form):
+    """A spreadsheet of events to read into drafts (events/importing.py)."""
+
+    file = forms.FileField(
+        label="Spreadsheet", help_text="An Excel workbook (.xlsx) or a CSV file. Only its first sheet is read.",
+        widget=forms.ClearableFileInput(attrs={"accept": ".xlsx,.csv,.tsv,.txt"}),
+    )
+    category = forms.ModelChoiceField(
+        queryset=Category.objects.exclude(slug="formal-exchange"), required=False,
+        label="Tag for rows without one", empty_label="None: I'll choose for each",
+    )
+    members_only = forms.BooleanField(
+        required=False, label="Members only, unless the sheet says otherwise",
+        help_text="Hidden from the public calendar.",
+    )
+    official = forms.BooleanField(
+        required=False, initial=True, label="Official events for their tag, unless the sheet says otherwise",
+        help_text="Committee events usually are: they rank above members' own events.",
+    )
+
+    def clean_file(self):
+        upload = self.cleaned_data["file"]
+        name = upload.name.lower()
+        if not name.endswith((".xlsx", ".csv", ".tsv", ".txt")):
+            raise forms.ValidationError("Upload an Excel workbook (.xlsx) or a CSV file.")
+        return upload
+
+
+class DraftEventForm(forms.ModelForm):
+    """Fixing one imported row before it goes on the calendar."""
+
+    class Meta:
+        model = DraftEvent
+        fields = ["title", "category", "start", "end", "location", "description", "capacity",
+                  "members_only", "is_official", "host"]
+        labels = {
+            "category": "Tag", "start": "Starts", "end": "Ends", "members_only": "Members only",
+            "is_official": "Official event for its tag", "host": "Who's running it",
+        }
+        help_texts = {
+            "end": "Leave empty for two hours after the start.",
+            "members_only": "Hidden from the public calendar.",
+            "host": "Empty means whoever adds it to the calendar.",
+            "capacity": "Leave empty for no limit.",
+        }
+        widgets = {
+            "start": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
+            "end": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
+            "description": forms.Textarea(attrs={"rows": 5, "data-editor": reverse_lazy("core:preview")}),
+            "capacity": forms.NumberInput(attrs={"min": 1}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in ("title", "category", "start"):
+            self.fields[name].required = True
+        self.fields["category"].queryset = Category.objects.exclude(slug="formal-exchange")
+        self.fields["category"].empty_label = "Choose a tag"
+        self.fields["host"].queryset = User.objects.filter(is_banned=False, is_active=True).order_by(
+            "first_name", "last_name")
+        self.fields["host"].empty_label = "Whoever adds it to the calendar"
+        for name in ("start", "end"):
+            self.fields[name].input_formats = ["%Y-%m-%dT%H:%M"]
+
+    def clean_title(self):
+        return " ".join(self.cleaned_data["title"].split())
+
+    def clean_description(self):
+        description = self.cleaned_data.get("description", "")
+        problem = richtext_problem(description)
+        if problem:
+            raise forms.ValidationError(f"This description can't be shown: {problem}.")
+        return description
+
+    def clean(self):
+        cleaned = super().clean()
+        start, end = cleaned.get("start"), cleaned.get("end")
+        if start and end and end <= start:
+            self.add_error("end", "The end must be after the start.")
+        return cleaned
+
+    def save(self, commit=True):
+        draft = super().save(commit=False)
+        # Fixed by hand: what the sheet said no longer applies, and every
+        # field filled in here counts as given (for overwriting an event).
+        draft.issues, draft.remarks = {}, []
+        draft.given = [name for name in self.Meta.fields
+                       if name in ("members_only", "is_official") or self.cleaned_data.get(name) not in (None, "")]
+        if commit:
+            draft.save()
+        return draft
 
 
 class TermDatesForm(forms.Form):

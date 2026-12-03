@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static md %}
+{% load static md minutes_text %}
 
 {% block title %}Minutes: {{ meeting.title }}{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/minutes.css' %}">{% endblock %}
@@ -21,8 +21,8 @@
     {% for item in items %}
       <li class="card">
         <h2>{{ item.title }}</h2>
-        {% if item.minutes %}<div class="prose">{{ item.minutes|markdown }}</div>{% endif %}
-        {% if item.decision %}<div class="mm-read mm-decision"><h3>Decision</h3><div class="prose">{{ item.decision|markdown }}</div></div>{% endif %}
+        {% if item.minutes %}<div class="prose">{{ item.minutes|minutes_html }}</div>{% endif %}
+        {% if item.decision %}<div class="mm-read mm-decision"><h3>Decision</h3><div class="prose">{{ item.decision|minutes_html }}</div></div>{% endif %}
         {% for action in item.actions.all %}
           <p class="mm-doc-action"><span class="badge">Action</span> {{ action.text }}{% if action.owner_name %} <strong>{{ action.owner_name }}</strong>{% endif %}{% if action.due %}, by {{ action.due|date:"j M Y" }}{% endif %}{% if action.status == 'done' %} <span class="badge badge-ok">Done</span>{% endif %}</p>
         {% endfor %}

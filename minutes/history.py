@@ -38,6 +38,16 @@ def record(meeting, user, what, *, item=None, field="", before="", after=""):
     )
 
 
+def _same(name, one, other):
+    """Whether two versions of a box say the same: the formatted boxes are
+    compared as the HTML they would be stored as."""
+    if name in TEXT_FIELDS:
+        from .html import clean
+
+        return clean(one) == clean(other)
+    return one == other
+
+
 def snapshot(item):
     """An item's boxes as text, to compare after a save."""
     values = {name: getattr(item, name) or "" for name in TEXT_FIELDS}
@@ -63,7 +73,7 @@ def record_item_edits(item, user, before):
             meeting=item.meeting, item=item, user=user, field=name, at__gte=now - FOLD,
         ).first()
         if recent:
-            if recent.before == after[name]:
+            if _same(name, recent.before, after[name]):
                 recent.delete()  # typed, then put back
                 continue
             recent.after, recent.at, recent.item_title = after[name], now, item.title

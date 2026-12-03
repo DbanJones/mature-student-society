@@ -180,7 +180,7 @@ class EditingTests(MinutesTestCase):
             ("Budget 2027", self.jess, 20, "decision", True),
         )
         self.assertEqual((self.item.notes, self.item.minutes, self.item.decision),
-                         ("See the sheet", "Agreed in principle.", "Spend up to £400."))
+                         ("<p>See the sheet</p>", "<p>Agreed in principle.</p>", "<p>Spend up to £400.</p>"))
 
     def test_a_bad_save_says_why_and_keeps_the_old_words(self):
         response = self.client.post(self.save_url, self.item_post(self.item, title=""), **FETCH)
@@ -194,7 +194,7 @@ class EditingTests(MinutesTestCase):
         self.assertRedirects(response, f"{self.meeting_.get_absolute_url()}#item-{self.item.pk}",
                              fetch_redirect_response=False)
         self.item.refresh_from_db()
-        self.assertEqual(self.item.minutes, "Typed, then Save pressed")
+        self.assertEqual(self.item.minutes, "<p>Typed, then Save pressed</p>")
 
     def test_items_move_up_and_down_and_can_be_removed(self):
         move = reverse("minutes:item_move", args=[self.item.pk])
@@ -244,7 +244,7 @@ class EditingTests(MinutesTestCase):
                            ("meeting_edit", [self.meeting_.pk])):
             self.assertEqual(self.client.post(reverse(f"minutes:{name}", args=args), {"lines": "x", "text": "x"}).status_code, 403, name)
         self.item.refresh_from_db()
-        self.assertEqual(self.item.minutes, "**Carried** unanimously.")
+        self.assertEqual(self.item.minutes, "<p><strong>Carried</strong> unanimously.</p>")
         self.client.post(status, {"status": "minutes"})
         self.assertEqual(self.client.post(self.save_url, self.item_post(self.item, minutes="Fixed"), **FETCH).status_code, 200)
 

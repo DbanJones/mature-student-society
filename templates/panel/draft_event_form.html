@@ -1,0 +1,57 @@
+{% extends "panel/base_panel.html" %}
+
+{% block title %}Row {{ draft.row }}: {{ draft.title|default:"draft event" }}{% endblock %}
+
+{% block panel_content %}
+<div class="page-head">
+  <div>
+    <p class="small" style="margin-bottom:.4rem"><a href="{{ back }}">&larr; {{ draft.batch.file_name }}</a></p>
+    <h1>Row {{ draft.row }}{% if draft.title %}: {{ draft.title }}{% endif %}</h1>
+    <p class="muted">A draft: change anything here, then add it to the calendar.</p>
+  </div>
+</div>
+
+{% if draft.duplicate_of %}
+  <div class="flash flash-info" style="margin:0 0 1rem">
+    <strong>Possible duplicate.</strong> {{ draft.duplicate_why }}: <a href="{{ draft.duplicate_of.get_absolute_url }}">{{ draft.duplicate_of.title }}</a>.
+    <a href="{% url 'panel:event_import_duplicates' draft.batch_id %}#row-{{ draft.row }}">Compare them and choose</a>.
+  </div>
+{% endif %}
+{% if draft.problems %}
+  <div class="flash flash-warning" style="margin:0 0 1rem">
+    <strong>Before it can go on the calendar:</strong>
+    <ul style="margin:.3rem 0 0">
+      {% for problem in draft.problems %}<li>{{ problem }}</li>{% endfor %}
+    </ul>
+  </div>
+{% endif %}
+{% if draft.remarks %}
+  <ul class="small muted">{% for remark in draft.remarks %}<li>{{ remark }}</li>{% endfor %}</ul>
+{% endif %}
+
+<div class="card" style="max-width: 46rem;">
+  <form method="post" class="draft-form">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <p>{{ form.title.label_tag }} {{ form.title }}{{ form.title.errors }}</p>
+    <div class="draft-line">
+      <p>{{ form.start.label_tag }} {{ form.start }}{{ form.start.errors }}</p>
+      <p>{{ form.end.label_tag }} {{ form.end }}<span class="helptext">{{ form.end.help_text }}</span>{{ form.end.errors }}</p>
+    </div>
+    <div class="draft-line">
+      <p>{{ form.category.label_tag }} {{ form.category }}{{ form.category.errors }}</p>
+      <p>{{ form.capacity.label_tag }} {{ form.capacity }}<span class="helptext">{{ form.capacity.help_text }}</span>{{ form.capacity.errors }}</p>
+    </div>
+    <p>{{ form.location.label_tag }} {{ form.location }}{{ form.location.errors }}</p>
+    <p>{{ form.description.label_tag }} {{ form.description }}{{ form.description.errors }}</p>
+    <p>{{ form.host.label_tag }} {{ form.host }}<span class="helptext">{{ form.host.help_text }}</span>{{ form.host.errors }}</p>
+    <p class="import-check"><label>{{ form.is_official }} {{ form.is_official.label }}</label></p>
+    <p class="import-check"><label>{{ form.members_only }} {{ form.members_only.label }}</label><span class="helptext">{{ form.members_only.help_text }}</span></p>
+    <div class="actions">
+      <button type="submit" name="then" value="add" class="btn btn-accent">Save and add to the calendar</button>
+      <button type="submit" class="btn">Save as a draft</button>
+      <a class="btn btn-ghost" href="{{ back }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

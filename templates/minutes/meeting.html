@@ -1,9 +1,9 @@
 {% extends "panel/base_panel.html" %}
-{% load static md %}
+{% load static md minutes_text %}
 
 {% block title %}{{ meeting.title }}{% endblock %}
 {% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/minutes.css' %}">{% endblock %}
-{% block extra_js %}<script src="{% static 'js/minutes.js' %}" defer></script>{% endblock %}
+{% block extra_js %}{% if not meeting.is_locked %}<script src="{% static 'js/rich-editor.js' %}" defer></script>{% endif %}<script src="{% static 'js/minutes.js' %}" defer></script>{% endblock %}
 
 {% block panel_content %}
 <div class="page-head">
@@ -110,9 +110,9 @@
     </summary>
 
     {% if meeting.is_locked %}
-      {% if item.notes %}<div class="mm-read"><h3>Background</h3><div class="prose">{{ item.notes|markdown }}</div></div>{% endif %}
-      {% if item.minutes %}<div class="mm-read"><h3>Minutes</h3><div class="prose">{{ item.minutes|markdown }}</div></div>{% endif %}
-      {% if item.decision %}<div class="mm-read mm-decision"><h3>Decision</h3><div class="prose">{{ item.decision|markdown }}</div></div>{% endif %}
+      {% if item.notes %}<div class="mm-read"><h3>Background</h3><div class="prose">{{ item.notes|minutes_html }}</div></div>{% endif %}
+      {% if item.minutes %}<div class="mm-read"><h3>Minutes</h3><div class="prose">{{ item.minutes|minutes_html }}</div></div>{% endif %}
+      {% if item.decision %}<div class="mm-read mm-decision"><h3>Decision</h3><div class="prose">{{ item.decision|minutes_html }}</div></div>{% endif %}
       {% if not item.has_writing %}<p class="small muted">Nothing recorded.</p>{% endif %}
     {% else %}
       <form method="post" action="{% url 'minutes:item_save' item.pk %}" data-autosave class="mm-form">
@@ -125,7 +125,7 @@
             <p>{{ item.form.decision.label_tag }} {{ item.form.decision }}</p>
           </details>
         {% else %}
-          {% if item.notes %}<div class="mm-background"><span class="small muted">Background</span><div class="prose">{{ item.notes|markdown }}</div></div>{% endif %}
+          {% if item.notes %}<div class="mm-background"><span class="small muted">Background</span><div class="prose">{{ item.notes|minutes_html }}</div></div>{% endif %}
           <p>{{ item.form.minutes.label_tag }} {{ item.form.minutes }}</p>
           <p>{{ item.form.decision.label_tag }} {{ item.form.decision }}</p>
           <details class="mm-more">

@@ -38,6 +38,8 @@
                 {% for kind, line in change.diff %}<div class="mm-diff-{{ kind }}"><span aria-hidden="true">{% if kind == 'ins' %}+{% else %}−{% endif %}</span> {{ line|default:" " }}</div>{% endfor %}
               </div>
             </details>
+          {% elif change.formatting_only %}
+            <p class="small muted mm-history-values">The words are the same: only the formatting changed.</p>
           {% endif %}
         {% elif change.before or change.after %}
           <p class="small mm-history-values">{% if change.before %}<span class="mm-diff-del">{{ change.before }}</span>{% endif %}{% if change.before and change.after %} &rarr; {% endif %}{% if change.after %}<span class="mm-diff-ins">{{ change.after }}</span>{% endif %}</p>

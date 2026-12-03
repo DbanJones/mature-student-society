@@ -156,6 +156,14 @@ def _xlsx_rows(data):
         root = ET.fromstring(_read(book, sheet))
         rows = []
         for row in root.iter(NS + "row"):
+            number = row.get("r", "")
+            if number.isdigit():
+                # Excel leaves empty rows out: put them back, so a row's
+                # place in the list is its row number in the sheet.
+                while len(rows) < min(int(number) - 1, MAX_ROWS):
+                    rows.append([])
+            if len(rows) >= MAX_ROWS:
+                break
             cells = {}
             for cell in row.findall(NS + "c"):
                 value = cell.find(NS + "v")

@@ -738,6 +738,64 @@ After the restart: open a member's page in the panel and check the "Help
 them log in" card is there, that People has a Flairs tab, and that the
 login page has "Forgotten your password?" under the email login.
 
+## December update: tables in the minutes, importing events from a spreadsheet
+
+Follow "Step by step" above: backup, new code, step 2, **restart**. The
+restart applies two migrations and copies the new scripts and styles.
+There is no new cron line, `.env` setting or package.
+
+| Migration file | What it does |
+|---|---|
+| `minutes/migrations/0002_text_as_html.py` | Changes no tables. Turns any agenda or minutes text already written into HTML, looking as it did. |
+| `events/migrations/0010_event_imports.py` | Two new tables: uploaded spreadsheets, and the draft events from them. |
+
+- **Agendas and minutes are formatted text.** Each box on a meeting page
+  (background notes, minutes, decision) has a toolbar: bold, italic,
+  underline, a heading, lists, a link, and **Table**. Inside a table,
+  buttons add and delete rows and columns; Tab moves to the next cell
+  and adds a row at the end. A table copied from Excel, Word or Google
+  Sheets pastes as a table, with the styling left behind. "HTML" on the
+  right of the toolbar edits the HTML itself. Whatever is pasted or
+  typed, scripts, styles, pictures and frames are removed when it is
+  saved. Tables show in the print view and in the minutes members read;
+  search and the history read the words, not the HTML.
+- **Import events from a spreadsheet:** Admin -> Events -> Import (admins
+  only). Plan the term in Excel or Google Sheets, one row per event
+  ("Download the template" gives the layout), and upload it as .xlsx or
+  .csv. Each row becomes a draft: nothing is on the calendar until it is
+  added.
+  - The review page marks each row **Ready**, **Needs attention** (and
+    says why: a tag the site doesn't have, a date it couldn't read, no
+    start time, a start in the past, the same row twice in the sheet or
+    in an earlier upload still waiting) or **Possible duplicate**.
+  - **Possible duplicates** are rows that look like an event already on
+    the calendar: the same day, and the same or a similar title ("Pub
+    night" and "Pub Night at The Eagle"). "Review the duplicates" shows
+    each row beside that event, field by field, with the differences
+    highlighted, and three choices: **overwrite the calendar's event**
+    with what the sheet fills in (anything the sheet leaves empty stays;
+    people going stay on the list and are told if the time changes),
+    **keep the calendar's event** (the row is dropped; Undo brings it
+    back), or **they're different: add this as a new event**. "Overwrite
+    them all" and "Keep the calendar's versions" do every row at once,
+    so a corrected copy of a term card already on the calendar can be
+    uploaded again and applied in one go. "Add all ready" never adds a
+    possible duplicate.
+  - Fix a row with **Fix** (or **Edit**). Tick rows to add them, set
+    their tag at once, or delete them; **Add all ready to the calendar**
+    does the lot.
+  - Dates are read day first (3/4/2027 is 3 April); "Sat 12 Dec" and
+    Excel's own dates work. Times can be 19:30, 7.30pm or a range such
+    as 7-9pm; with no end time an event lasts two hours. A bare 7:30 is
+    read as the evening, and the row says so.
+  - Imported events are created by whoever adds them, who is also the
+    host unless the sheet names a member. Upload options set a tag for
+    rows without one and whether events are official or members only.
+
+After the restart: open a meeting, check the minutes box has the
+toolbar, and insert a table; then open Events -> Import and download the
+template.
+
 ## If something goes wrong
 
 - **Something is red on Site health:** each red row says what's wrong and

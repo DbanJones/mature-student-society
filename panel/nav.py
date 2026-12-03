@@ -31,6 +31,7 @@ PANEL_GROUPS = [
     ]),
     ("events", "Events", [
         ("events", "All events", "panel:events"),
+        ("event_import", "Import", "panel:event_import"),
         ("formals", "Formal Exchange", "formals:committee"),
         ("tagged", "Tagged events", "panel:tagged_events"),
         ("polls", "Polls", "panel:polls"),

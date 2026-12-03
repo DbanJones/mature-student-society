@@ -368,3 +368,56 @@ a.ml-tile:hover, a.ml-tile:focus-visible { border-color: var(--sage); }
 .flair-colour-field legend { font-weight: 600; font-size: .9rem; margin-bottom: .35rem; color: var(--heading); padding: 0; }
 .flair-swatch { display: inline-flex; align-items: center; gap: .25rem; margin: 0 .5rem .4rem 0; font-weight: 400; cursor: pointer; }
 .flair-swatch input { width: auto; margin: 0; }
+
+/* Importing events (Events -> Import) */
+.import-form p { margin: 0 0 .8rem; }
+.import-check label { display: inline-flex; gap: .45rem; align-items: center; font-weight: 500; margin: 0; }
+.import-check input { width: auto; }
+.import-tips { padding-left: 1.1rem; margin: .8rem 0 0; display: grid; gap: .35rem; }
+.import-columns { margin: .2rem 0 0; }
+.import-columns > summary { cursor: pointer; }
+.import-columns table { margin-top: .5rem; }
+.import-summary { display: flex; gap: .4rem; flex-wrap: wrap; margin: 0 0 .6rem; }
+.import-skipped { margin: 0 0 .8rem; }
+.import-skipped ul { margin: .3rem 0 0; }
+.import-bar { display: flex; gap: .5rem .8rem; align-items: center; flex-wrap: wrap; padding: .6rem .9rem; margin-bottom: .7rem; }
+.import-bar-tag { display: inline-flex; gap: .4rem; align-items: center; }
+.import-bar-tag select { width: auto; max-width: 14rem; }
+.import-delete { margin-left: auto; color: var(--danger) !important; }
+.import-table td { vertical-align: top; }
+.import-when { white-space: nowrap; }
+.import-flags { display: block; }
+.import-flags:empty { display: none; }
+.import-problems { margin: .35rem 0 0; padding-left: 1rem; color: var(--danger); font-size: .85rem; }
+.import-remarks { margin: .3rem 0 0; padding-left: 1rem; color: var(--ink-soft); font-size: .82rem; }
+.import-edit { margin-top: .4rem; }
+.import-added td { opacity: .75; }
+.import-attention td:first-child { box-shadow: inset 3px 0 0 var(--amber); }
+.draft-form p { margin: 0 0 .8rem; }
+.draft-line { display: flex; gap: .8rem; flex-wrap: wrap; }
+.draft-line > p { flex: 1 1 14rem; }
+
+/* Possible duplicates (Events -> Import -> a sheet -> Review the duplicates) */
+.badge-info { background: #e6eefb; color: #1f4a86; border-color: #a8c3ec; }
+.import-duplicate td:first-child { box-shadow: inset 3px 0 0 #6f95d6; }
+.import-kept td, .import-updated td { opacity: .8; }
+.import-row-actions { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .4rem; }
+.dup-why { margin: .3rem 0 0; }
+.dup-banner { display: flex; gap: .6rem 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 0 0 .8rem; }
+.dup-all { display: flex; gap: .5rem .8rem; align-items: center; flex-wrap: wrap; padding: .6rem .9rem; margin-bottom: 1rem; }
+.dup-pair + .dup-pair { margin-top: 1rem; }
+.dup-head { display: flex; gap: .4rem .8rem; align-items: baseline; flex-wrap: wrap; margin-bottom: .6rem; }
+.dup-head h2 { margin: 0; font-size: 1.15rem; }
+.dup-table th[scope="row"] { background: none; color: var(--ink-soft); text-transform: none; letter-spacing: 0; font-size: .85rem; width: 8rem; }
+.dup-table td { width: 42%; }
+.dup-differs td { background: var(--amber-soft); }
+.dup-differs th[scope="row"] { color: var(--heading); font-weight: 700; }
+.dup-note { margin: .6rem 0; }
+.dup-blocked { color: var(--danger); margin: 0 0 .6rem; }
+.dup-choices { display: flex; gap: .5rem; flex-wrap: wrap; }
+@media (max-width: 600px) {
+  .dup-table th[scope="row"], .dup-table td { width: auto; padding-left: .5rem; padding-right: .5rem; }
+}
+@media (prefers-color-scheme: dark) {
+  .badge-info { background: #172539; color: #a9c8f2; border-color: #33507c; }
+}

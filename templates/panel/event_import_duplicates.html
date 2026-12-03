@@ -1,0 +1,75 @@
+{% extends "panel/base_panel.html" %}
+
+{% block title %}Possible duplicates: {{ batch.file_name }}{% endblock %}
+
+{% block panel_content %}
+<div class="page-head">
+  <div>
+    <p class="small" style="margin-bottom:.4rem"><a href="{% url 'panel:event_import_batch' batch.pk %}">&larr; {{ batch.file_name }}</a></p>
+    <h1>Possible duplicates</h1>
+    <p class="muted">
+      These rows look like events already on the calendar. For each, overwrite the calendar's event with the
+      sheet's details, keep the calendar's event as it is, or add the row as a different event.
+    </p>
+  </div>
+</div>
+
+{% if pairs %}
+  {% if pairs|length > 1 %}
+    <form method="post" action="{% url 'panel:event_import_resolve' batch.pk %}" class="card dup-all">
+      {% csrf_token %}
+      {% for pair in pairs %}<input type="hidden" name="pair" value="{{ pair.draft.pk }}:{{ pair.event.pk }}">{% endfor %}
+      <span class="small"><strong>All {{ pairs|length }} at once:</strong></span>
+      <button type="submit" name="choice" value="overwrite_all" class="btn btn-small"
+              data-confirm="Overwrite all {{ pairs|length }} calendar events with the sheet's details? This can't be undone. People going stay on the list, and are told if a time changes.">Overwrite them all</button>
+      <button type="submit" name="choice" value="keep_all" class="btn btn-small btn-ghost"
+              data-confirm="Keep all {{ pairs|length }} calendar events as they are, and drop these rows?">Keep the calendar's versions</button>
+    </form>
+  {% endif %}
+
+  {% for pair in pairs %}
+    <section class="card dup-pair" id="row-{{ pair.draft.row }}">
+      <div class="dup-head">
+        <h2>Row {{ pair.draft.row }}: {{ pair.draft.title }}</h2>
+        <span class="badge badge-warn">{{ pair.why }}</span>
+      </div>
+      <div class="table-scroll">
+        <table class="data dup-table">
+          <thead><tr><th></th><th>From the sheet</th><th>On the calendar now</th></tr></thead>
+          <tbody>
+            {% for row in pair.rows %}
+              <tr class="{% if row.differs %}dup-differs{% endif %}">
+                <th scope="row">{{ row.label }}</th>
+                <td>{% if row.filled %}{{ row.sheet }}{% else %}<span class="muted">Not in the sheet</span>{% endif %}</td>
+                <td>{% if forloop.first %}<a href="{{ pair.event.get_absolute_url }}">{{ row.calendar }}</a>{% else %}{{ row.calendar }}{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="small muted dup-note">
+        Highlighted rows differ. Overwriting copies what the sheet fills in; anything it leaves out stays as it is.
+        {% if pair.going %}{{ pair.going }} member{{ pair.going|pluralize }} {{ pair.going|pluralize:"is,are" }} going: they stay on the list, and are told if the time changes.{% endif %}
+      </p>
+      {% if pair.blocking %}
+        <p class="small dup-blocked">To overwrite, first <a href="{% url 'panel:draft_edit' pair.draft.pk %}">fix the row</a>: {{ pair.blocking|first }}.</p>
+      {% endif %}
+      <form method="post" action="{% url 'panel:event_import_resolve' batch.pk %}" class="dup-choices">
+        {% csrf_token %}
+        <input type="hidden" name="draft" value="{{ pair.draft.pk }}">
+        <input type="hidden" name="event" value="{{ pair.event.pk }}">
+        <button type="submit" name="choice" value="overwrite" class="btn btn-accent btn-small"{% if not pair.can_overwrite %} disabled{% endif %}
+                data-confirm="Overwrite “{{ pair.event.title }}” with the sheet's details? This can't be undone.">Overwrite the calendar's event</button>
+        <button type="submit" name="choice" value="keep" class="btn btn-small">Keep the calendar's event</button>
+        <button type="submit" name="choice" value="different" class="btn btn-ghost btn-small"
+                {% if not pair.can_add %}title="Marks it as different; it then needs fixing before it can be added"{% endif %}>They're different: add this as a new event</button>
+      </form>
+    </section>
+  {% endfor %}
+{% else %}
+  <div class="empty">
+    No row in this upload looks like an event already on the calendar.
+    <a href="{% url 'panel:event_import_batch' batch.pk %}">Back to the upload</a>.
+  </div>
+{% endif %}
+{% endblock %}

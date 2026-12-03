@@ -1,0 +1,148 @@
+{% extends "panel/base_panel.html" %}
+
+{% block title %}{{ batch.file_name }}{% endblock %}
+
+{% block panel_content %}
+<div class="page-head">
+  <div>
+    <p class="small" style="margin-bottom:.4rem"><a href="{% url 'panel:event_import' %}">&larr; Import</a></p>
+    <h1>{{ batch.file_name }}</h1>
+    <p class="muted">
+      Uploaded {{ batch.uploaded_at|date:"j M Y, H:i" }}{% if batch.uploaded_by %} by {{ batch.uploaded_by.get_full_name|default:batch.uploaded_by.username }}{% endif %}
+      &middot; {{ drafts|length }} event{{ drafts|length|pluralize }}
+    </p>
+  </div>
+  <div class="actions">
+    <form method="post" action="{% url 'panel:event_import_action' batch.pk %}">
+      {% csrf_token %}
+      <button type="submit" name="action" value="add_ready" class="btn btn-accent"{% if not counts.ready %} disabled{% endif %}
+              data-confirm="Add {{ counts.ready }} event{{ counts.ready|pluralize }} to the calendar? Members will see them straight away.">
+        {% if counts.ready == 1 %}Add the ready one{% elif counts.ready %}Add all {{ counts.ready }} ready{% else %}Add the ready ones{% endif %} to the calendar
+      </button>
+    </form>
+  </div>
+</div>
+
+<p class="import-summary">
+  <span class="badge badge-ok">{{ counts.ready }} ready</span>
+  {% if counts.duplicate %}<span class="badge badge-info">{{ counts.duplicate }} possible duplicate{{ counts.duplicate|pluralize }}</span>{% endif %}
+  <span class="badge{% if counts.attention %} badge-warn{% endif %}">{{ counts.attention }} need{{ counts.attention|pluralize:"s," }} attention</span>
+  <span class="badge">{{ counts.done }} done</span>
+</p>
+
+{% if counts.duplicate %}
+  <div class="flash flash-info dup-banner">
+    <span><strong>{{ counts.duplicate }} row{{ counts.duplicate|pluralize }} look{{ counts.duplicate|pluralize:"s," }} like {{ counts.duplicate|pluralize:"an event,events" }} already on the calendar.</strong>
+      Choose whether to overwrite the calendar's version, keep it, or add the row as a different event.</span>
+    <a class="btn btn-small" href="{% url 'panel:event_import_duplicates' batch.pk %}">Review the duplicates</a>
+  </div>
+{% endif %}
+
+{% if headings %}
+  <p class="small muted">Read from the sheet: {% for label, heading in headings %}{{ label }} ← “{{ heading }}”{% if not forloop.last %} &middot; {% endif %}{% endfor %}</p>
+{% endif %}
+{% if batch.skipped %}
+  <details class="small import-skipped">
+    <summary>{{ batch.skipped|length }} row{{ batch.skipped|length|pluralize }} passed over: headings, or no title or date</summary>
+    <ul>{% for row in batch.skipped %}<li>Row {{ row.row }}: “{{ row.text }}”</li>{% endfor %}</ul>
+  </details>
+{% endif %}
+
+<form method="post" action="{% url 'panel:event_import_action' batch.pk %}" id="drafts-form">
+  {% csrf_token %}
+  <div class="import-bar card">
+    <span class="small"><strong>With the ticked rows:</strong></span>
+    <button type="submit" name="action" value="add" class="btn btn-small">Add to the calendar</button>
+    <span class="import-bar-tag">
+      <select name="tag" aria-label="Tag to set">
+        <option value="">Choose a tag…</option>
+        {% for tag in tags %}<option value="{{ tag.pk }}">{{ tag.emoji }} {{ tag.name }}</option>{% endfor %}
+      </select>
+      <button type="submit" name="action" value="tag" class="btn btn-small btn-ghost">Set the tag</button>
+    </span>
+    <button type="submit" name="action" value="delete" class="btn btn-small btn-ghost import-delete" data-confirm="Delete the ticked drafts?">Delete</button>
+  </div>
+
+  <div class="table-scroll">
+    <table class="data import-table">
+      <thead>
+        <tr>
+          <th><input type="checkbox" data-tick-all aria-label="Tick every row still waiting"></th>
+          <th>Row</th><th>When</th><th>Event</th><th>Tag</th><th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for draft in drafts %}
+          <tr id="row-{{ draft.row }}" class="import-{{ draft.status }}">
+            <td>{% if draft.status == "ready" or draft.status == "attention" or draft.status == "duplicate" %}<input type="checkbox" name="ids" value="{{ draft.pk }}" aria-label="Tick row {{ draft.row }}">{% endif %}</td>
+            <td class="small muted">{{ draft.row }}</td>
+            <td class="small import-when">
+              {% if draft.start %}
+                <strong>{{ draft.start|date:"D j M Y" }}</strong><br>{% if draft.issues.start %}<span class="muted">No time yet</span>{% else %}{{ draft.start|date:"H:i" }}–{{ draft.shown_end|date:"H:i" }}{% if not draft.end %} <span class="muted">(2 h)</span>{% endif %}{% endif %}
+              {% else %}<span class="muted">—</span>{% endif %}
+            </td>
+            <td>
+              {% if draft.title %}<strong>{{ draft.title }}</strong>{% else %}<span class="muted">No title</span>{% endif %}
+              {% if draft.location %}<br><span class="small muted">📍 {{ draft.location }}</span>{% endif %}
+              <span class="small muted import-flags">{% if draft.host %}Run by {{ draft.host.get_full_name|default:draft.host.username }}. {% endif %}{% if draft.capacity %}{{ draft.capacity }} places. {% endif %}{% if draft.members_only %}Members only. {% endif %}{% if draft.is_official %}Official.{% endif %}</span>
+            </td>
+            <td>{% if draft.category %}<span class="cat-chip" style="background-color: {{ draft.category.color }};">{{ draft.category.emoji }} {{ draft.category.name }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+            <td class="import-status">
+              {% if draft.status == "added" %}
+                <span class="badge badge-ok">On the calendar</span>
+                <br><a class="small" href="{{ draft.event.get_absolute_url }}">View the event</a>
+              {% elif draft.status == "updated" %}
+                <span class="badge badge-ok">Overwrote an event</span>
+                <br><a class="small" href="{{ draft.event.get_absolute_url }}">{{ draft.event.title }}</a>
+              {% elif draft.status == "kept" %}
+                <span class="badge">Kept the calendar's event</span>
+                {% if draft.matched_event %}<br><a class="small" href="{{ draft.matched_event.get_absolute_url }}">{{ draft.matched_event.title }}</a>{% endif %}
+                <br><button type="submit" form="reconsider-{{ draft.pk }}" class="linklike small">Undo</button>
+              {% else %}
+                {% if draft.status == "duplicate" %}
+                  <span class="badge badge-info">Possible duplicate</span>
+                  <p class="small dup-why">{{ draft.duplicate_why }}: <a href="{{ draft.duplicate_of.get_absolute_url }}">{{ draft.duplicate_of.title }}</a></p>
+                {% elif draft.status == "ready" %}<span class="badge badge-ok">Ready</span>
+                {% else %}<span class="badge badge-warn">Needs attention</span>{% endif %}
+                {% if draft.problems %}
+                  <ul class="import-problems">{% for problem in draft.problems %}<li>{{ problem }}</li>{% endfor %}</ul>
+                {% endif %}
+                {% if draft.remarks %}
+                  <ul class="import-remarks">{% for remark in draft.remarks %}<li>{{ remark }}</li>{% endfor %}</ul>
+                {% endif %}
+                {% if draft.added_at %}<p class="small muted" style="margin:.2rem 0 0">Its event was deleted from the calendar.</p>{% endif %}
+                <span class="import-row-actions">
+                  {% if draft.status == "duplicate" %}<a class="btn btn-small" href="{% url 'panel:event_import_duplicates' batch.pk %}#row-{{ draft.row }}">Compare</a>{% endif %}
+                  <a class="btn btn-small btn-ghost" href="{% url 'panel:draft_edit' draft.pk %}">{% if draft.status == "attention" %}Fix{% else %}Edit{% endif %}</a>
+                </span>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</form>
+
+{% for draft in drafts %}{% if draft.status == "kept" %}
+  <form method="post" action="{% url 'panel:event_import_action' batch.pk %}" id="reconsider-{{ draft.pk }}" hidden>
+    {% csrf_token %}<input type="hidden" name="action" value="reconsider"><input type="hidden" name="draft" value="{{ draft.pk }}">
+  </form>
+{% endif %}{% endfor %}
+
+<form method="post" action="{% url 'panel:event_import_action' batch.pk %}" data-confirm="Delete this upload and every draft from it? Events already on the calendar stay.">
+  {% csrf_token %}
+  <p class="small" style="margin-top:1rem"><button type="submit" name="action" value="delete_upload" class="linklike" style="color:var(--danger)">Delete this upload</button></p>
+</form>
+
+<script>
+(function () {
+  var all = document.querySelector("[data-tick-all]");
+  if (!all) return;
+  var boxes = document.querySelectorAll("#drafts-form input[name=ids]");
+  all.addEventListener("change", function () {
+    boxes.forEach(function (box) { box.checked = all.checked; });
+  });
+})();
+</script>
+{% endblock %}

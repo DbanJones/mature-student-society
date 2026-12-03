@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import flair_views, login_views, views
+from . import flair_views, import_views, login_views, views
 
 app_name = "panel"
 
@@ -39,6 +39,13 @@ urlpatterns = [
     path("content/pages/<int:pk>/toggle/", views.page_toggle, name="page_toggle"),
     path("events/", views.events_admin, name="events"),
     path("events/space-saver/", views.space_saver, name="space_saver"),
+    path("events/import/", import_views.event_import, name="event_import"),
+    path("events/import/template.csv", import_views.event_import_template, name="event_import_template"),
+    path("events/import/<int:pk>/", import_views.event_import_batch, name="event_import_batch"),
+    path("events/import/<int:pk>/action/", import_views.event_import_action, name="event_import_action"),
+    path("events/import/<int:pk>/duplicates/", import_views.event_import_duplicates, name="event_import_duplicates"),
+    path("events/import/<int:pk>/resolve/", import_views.event_import_resolve, name="event_import_resolve"),
+    path("events/import/row/<int:pk>/", import_views.draft_edit, name="draft_edit"),
     path("events/<int:pk>/action/", views.event_action, name="event_action"),
     path("polls/", views.polls, name="polls"),
     path("surveys/", views.surveys, name="surveys"),

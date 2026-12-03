@@ -2,7 +2,7 @@ from django import forms
 from django.db.models import Q
 from django.utils import timezone
 
-from . import agenda
+from . import agenda, html
 from .models import Action, AgendaItem, Meeting
 
 WHEN = forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M")
@@ -73,21 +73,51 @@ class ItemForm(forms.ModelForm):
             "minutes": "Minutes", "decision": "Decision", "carry_over": "Bring back next meeting",
             "confidential": "Confidential",
         }
+        # data-rich: edited as formatted text, tables included (rich-editor.js).
         widgets = {
             "notes": forms.Textarea(attrs={
-                "rows": 2, "data-mention": "", "placeholder": "What the committee needs to know beforehand"}),
+                "rows": 2, "data-rich": "", "data-mention": "",
+                "placeholder": "What the committee needs to know beforehand"}),
             "minutes": forms.Textarea(attrs={
-                "rows": 4, "data-mention": "", "placeholder": "What was said. Type @ to name someone"}),
+                "rows": 4, "data-rich": "", "data-mention": "",
+                "placeholder": "What was said. Type @ to name someone"}),
             "decision": forms.Textarea(attrs={
-                "rows": 1, "data-mention": "", "placeholder": "What was decided, in a sentence"}),
+                "rows": 1, "data-rich": "", "data-mention": "",
+                "placeholder": "What was decided, in a sentence"}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         item = self.instance
         self.fields["lead_text"].initial = agenda.person_label(item.lead) if item.lead else item.lead_name
-        for name in ("notes", "minutes", "decision"):
+        for name in html_fields():
             self.fields[name].help_text = ""
+            # Text from before the editor is shown formatted, ready to edit.
+            value = getattr(item, name)
+            if value and not html.is_html(value):
+                self.initial[name] = html.clean(value)
+
+    def _clean_html(self, name):
+        text = self.cleaned_data.get(name, "")
+        trouble = html.problem(text)
+        if trouble:
+            raise forms.ValidationError(f"This can't be saved: {trouble}.")
+        cleaned = html.clean(text)
+        # The same text sent back (the page saves as people type) keeps its
+        # stored form, so it is never recorded as a change.
+        original = getattr(self.instance, name) or ""
+        if original and html.clean(original) == cleaned:
+            return original
+        return cleaned
+
+    def clean_notes(self):
+        return self._clean_html("notes")
+
+    def clean_minutes(self):
+        return self._clean_html("minutes")
+
+    def clean_decision(self):
+        return self._clean_html("decision")
 
     def save(self, commit=True):
         item = super().save(commit=False)
@@ -95,6 +125,11 @@ class ItemForm(forms.ModelForm):
         if commit:
             item.save()
         return item
+
+
+def html_fields():
+    """The boxes of an item that hold formatted text (HTML)."""
+    return ("notes", "minutes", "decision")
 
 
 class ActionForm(forms.Form):

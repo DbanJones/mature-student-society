@@ -29,6 +29,7 @@ from notifications.services import notify
 from panel.models import AuditLog
 
 from . import agenda, history
+from .html import plain_text
 from .forms import ActionForm, ItemForm, MeetingForm, NewMeetingForm
 from .models import Action, AgendaItem, Meeting, MinutesSettings
 
@@ -262,7 +263,10 @@ def meeting_history(request, pk):
     for change in page:
         change.is_text = change.field in history.TEXT_FIELDS
         if change.is_text:
-            change.diff = [row for row in line_diff(change.before, change.after) if row[0] != "same"]
+            # Compared as words: a table shows as its rows, a cell at a time.
+            before, after = plain_text(change.before), plain_text(change.after)
+            change.diff = [row for row in line_diff(before, after) if row[0] != "same"]
+            change.formatting_only = not change.diff and change.before != change.after
     return _panel(request, "history", "meetings", {
         "meeting": meeting, "page": page, "who": who,
         "editors": list(meeting.changes.order_by().values_list("user_name", flat=True).distinct()),

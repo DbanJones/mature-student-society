@@ -398,3 +398,90 @@ class RSVP(models.Model):
 
     def __str__(self):
         return f"{self.user} → {self.event} [{self.status}]"
+
+
+class EventImport(models.Model):
+    """One spreadsheet of events uploaded on Admin -> Events -> Import.
+
+    Each row becomes a DraftEvent: checked, fixed if need be, and then added
+    to the calendar one at a time or all at once (events/importing.py).
+    """
+
+    file_name = models.CharField(max_length=200)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+    )
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+    # The sheet's own headings for each column the site read, e.g.
+    # {"title": "Event name", "date": "Date"}; and the rows it passed over.
+    columns = models.JSONField(default=dict, blank=True)
+    skipped = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        ordering = ["-uploaded_at", "-pk"]
+
+    def __str__(self):
+        return self.file_name
+
+
+class DraftEvent(models.Model):
+    """One row of an uploaded spreadsheet: an event not on the calendar yet.
+
+    ``issues`` holds what stops it going on the calendar, by field, as read
+    from the sheet ("couldn't read the date 31/02/2027"); editing a field
+    clears its issue. ``remarks`` are things worth knowing that don't stop
+    it (the host named isn't a member, so it will be whoever adds it).
+    Missing details, clashes and duplicates are worked out when shown.
+
+    ``given`` lists the fields the sheet filled in: overwriting an event
+    already on the calendar copies those and leaves the rest as they are.
+    ``outcome`` says how the row was dealt with: added as a new event,
+    used to overwrite an event (``event`` is then that event), or dropped
+    in favour of the event already on the calendar (``matched_event``).
+    ``different_from`` is an event someone said this row is not a copy of.
+    """
+
+    class Outcome(models.TextChoices):
+        ADDED = "added", "Added to the calendar"
+        UPDATED = "updated", "Overwrote an event"
+        KEPT = "kept", "Kept the calendar's event"
+
+    batch = models.ForeignKey(EventImport, on_delete=models.CASCADE, related_name="drafts")
+    row = models.PositiveIntegerField(help_text="Its row in the spreadsheet.")
+    title = models.CharField(max_length=140, blank=True)
+    start = models.DateTimeField(null=True, blank=True)
+    end = models.DateTimeField(null=True, blank=True)
+    location = models.CharField(max_length=200, blank=True)
+    category = models.ForeignKey(
+        Category, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+    )
+    description = models.TextField(blank=True)
+    capacity = models.PositiveIntegerField(null=True, blank=True)
+    members_only = models.BooleanField(default=False)
+    is_official = models.BooleanField(default=False)
+    host = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+    )
+    issues = models.JSONField(default=dict, blank=True)
+    remarks = models.JSONField(default=list, blank=True)
+    given = models.JSONField(default=list, blank=True)
+    outcome = models.CharField(max_length=8, blank=True, choices=Outcome.choices)
+    event = models.ForeignKey(
+        Event, null=True, blank=True, on_delete=models.SET_NULL, related_name="drafts",
+    )
+    matched_event = models.ForeignKey(
+        Event, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+    )
+    different_from = models.ForeignKey(
+        Event, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+    )
+    added_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+    )
+    added_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["row", "pk"]
+
+    def __str__(self):
+        return self.title or f"Row {self.row}"

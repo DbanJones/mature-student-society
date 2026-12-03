@@ -125,11 +125,37 @@
   menu.hidden = true;
   document.body.appendChild(menu);
   var target = null, tagStart = -1, choice = 0, offered = [];
+  var richCaret = null;  // in a formatted-text box: the text node and offset of the caret
 
   function close() { menu.hidden = true; target = null; offered = []; }
 
+  // The words before the caret: in a text field, or in the text node the
+  // caret sits in inside a formatted-text box (rich-editor.js).
+  function textBefore(field) {
+    if (!field.isContentEditable) return field.value.slice(0, field.selectionStart);
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !sel.isCollapsed) return "";
+    var range = sel.getRangeAt(0), node = range.startContainer;
+    if (node.nodeType !== 3 || !field.contains(node)) return "";
+    richCaret = { node: node, offset: range.startOffset, rect: range.getBoundingClientRect() };
+    return node.data.slice(0, range.startOffset);
+  }
+
   function choose(name) {
     if (!target) return;
+    if (target.isContentEditable) {
+      var editable = target, at = richCaret;
+      close();
+      editable.focus();
+      var range = document.createRange();
+      range.setStart(at.node, tagStart);
+      range.setEnd(at.node, at.offset);
+      var sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      document.execCommand("insertText", false, "@" + name + " ");  // the box hears the change
+      return;
+    }
     var field = target, caret = field.selectionStart;
     field.value = field.value.slice(0, tagStart) + "@" + name + " " + field.value.slice(caret);
     var end = tagStart + name.length + 2;
@@ -150,14 +176,17 @@
       menu.appendChild(row);
     });
     var box = target.getBoundingClientRect();
-    menu.style.left = (box.left + window.scrollX) + "px";
-    menu.style.top = (box.bottom + window.scrollY + 2) + "px";
+    var caret = target.isContentEditable && richCaret && richCaret.rect;
+    var left = caret && caret.height ? caret.left : box.left;
+    var below = caret && caret.height ? caret.bottom : box.bottom;
+    menu.style.left = (left + window.scrollX) + "px";
+    menu.style.top = (below + window.scrollY + 2) + "px";
     menu.style.minWidth = Math.min(box.width, 280) + "px";
     menu.hidden = false;
   }
 
   function look(field) {
-    var before = field.value.slice(0, field.selectionStart);
+    var before = textBefore(field);
     var found = /(^|[^\w@])@([^\s@][^@\n]{0,29})?$/.exec(before);
     if (!found || !names.length) return close();
     var typed = (found[2] || "").toLowerCase();

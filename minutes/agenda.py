@@ -352,7 +352,16 @@ def search(*, q="", person="", what="all", status="", kind="", year=None):
         actions = actions.filter(status=status)
     items = [] if what == "actions" or status else list(items.order_by("-meeting__start", "position")[:200])
     actions = [] if what in ("items", "decisions") else list(actions.order_by("-meeting__start", "pk")[:200])
+    from .html import plain_text
+
+    matched = []
     for item in items:
-        fields = (("Notes", item.notes), ("Minutes", item.minutes), ("Decision", item.decision))
+        fields = (("Notes", plain_text(item.notes)), ("Minutes", plain_text(item.minutes)),
+                  ("Decision", plain_text(item.decision)))
+        # The database matched the stored HTML; keep only items whose words match.
+        words_in = " ".join([item.title] + [text for _label, text in fields]).lower()
+        if not all(word.lower() in words_in for word in words):
+            continue
         item.snippets = [(label, found) for label, found in ((l, snippet(t, words)) for l, t in fields) if found]
-    return items, actions
+        matched.append(item)
+    return matched, actions
